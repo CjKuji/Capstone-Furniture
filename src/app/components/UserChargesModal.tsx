@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Order } from "@/types/order";
 import { useChargeDecision } from "@/hooks/useChargeDecision";
 
@@ -81,24 +82,25 @@ export default function UserChargesModal({ open, onClose, charges, order, userId
     }
   };
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex flex-col justify-start gap-32 sm:gap-0 sm:justify-start sm:pt-20 items-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-[rgba(43,29,20,0.68)] p-3 backdrop-blur-md sm:p-6"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="
-          relative w-full sm:max-w-xl
+          customer-theme customer-order-detail relative w-full sm:max-w-xl
           flex flex-col
-          max-h-[85vh]
-          rounded-t-3xl sm:rounded-2xl overflow-hidden
-          border-t border-x sm:border border-[#2A1F14]
+          max-h-[calc(100vh-1.5rem)] max-h-[calc(100dvh-1.5rem)]
+          rounded-2xl overflow-hidden
+          border border-[#2A1F14]
           bg-[#0E0A06]
-          shadow-[0_-8px_60px_rgba(0,0,0,0.8)] sm:shadow-[0_8px_60px_rgba(0,0,0,0.8)]
+          shadow-[0_24px_60px_rgba(59,40,27,0.22)]
         "
+        style={{ minHeight: 0 }}
       >
         {/* TOP ACCENT */}
         <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#D4A97A]/60 to-transparent flex-shrink-0" />
@@ -328,7 +330,8 @@ export default function UserChargesModal({ open, onClose, charges, order, userId
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -114,7 +114,7 @@ export default function AdminLayout({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen text-sm text-neutral-500 bg-[#0F0A06]">
+      <div className="admin-shell flex min-h-screen items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
         Loading admin workspace...
       </div>
     );
@@ -132,12 +132,12 @@ export default function AdminLayout({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="h-screen overflow-hidden bg-[#0F0A06] text-white">
+      <div className="admin-shell h-screen overflow-hidden bg-[var(--bg)] text-[var(--text)]">
         <div className="fixed inset-y-0 left-0 z-40 hidden md:block">
           <AdminSidebar />
         </div>
 
-        <main className="h-screen overflow-y-auto ml-20 lg:ml-64">
+        <main className="h-screen overflow-y-auto md:ml-20 lg:ml-64">
           {children}
         </main>
       </div>

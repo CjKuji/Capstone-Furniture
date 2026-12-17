@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { inquiryChargeService } from "@/services/inquiry/inquiryCharges"; // Adjust this path to your service file
 
@@ -24,7 +24,7 @@ export function useUserInquiryCharges({
   enabled = true,
 }: UseUserInquiryChargesOptions) {
   const queryClient = useQueryClient();
-  const queryKey = inquiryChargesKeys.list(inquiryId);
+  const queryKey = useMemo(() => inquiryChargesKeys.list(inquiryId), [inquiryId]);
 
   // 1. Fetching Data with useQuery
   const {
@@ -44,6 +44,18 @@ export function useUserInquiryCharges({
     // Listen to changes on the inquiry_charges table for this specific inquiry
     const channel = supabase
       .channel(`inquiry-charges-${inquiryId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "inquiries",
+          filter: `id=eq.${inquiryId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      )
       .on(
         "postgres_changes",
         {
@@ -70,11 +82,9 @@ export function useUserInquiryCharges({
     mutationFn: ({ status }: { status: "accepted" | "rejected" }) =>
       inquiryChargeService.finalizeInquiryCharges(supabase, inquiryId, status),
     onSuccess: () => {
-      // Invalidate the local charges list
-      queryClient.invalidateQueries({ queryKey });
-      
-      // Invalidate parent 'inquiries' cache since status/totals changed.
-      queryClient.invalidateQueries({ queryKey: ["inquiries", inquiryId] });
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["inquiries", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["inquiries", "detail", inquiryId] });
     },
   });
 

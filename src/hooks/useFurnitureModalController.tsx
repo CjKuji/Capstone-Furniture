@@ -495,6 +495,10 @@ export function useFurnitureModalController({
       }
       if (key === "basePrice") {
         if (typeof value === "number" || value === null) setField("basePrice", value);
+        return;
+      }
+      if (key === "productionDays") {
+        if (typeof value === "number" || value === null) setField("productionDays", value);
       }
     },
     [setField, setDimensionField, categories]

@@ -1,28 +1,30 @@
 "use client";
 
-import type { VariantSnapshot, OrderItem } from "@/types/order";
+import type { OrderItem } from "@/types/order";
 
 /* =========================================================
     TYPES
 ========================================================= */
 type Props = {
   items?: OrderItem[] | null;
+  customerTheme?: boolean;
 };
 
 /* =========================================================
     COMPONENT
 ========================================================= */
-export default function OrderVariantsSection({ items }: Props) {
+export default function OrderVariantsSection({ items, customerTheme = false }: Props) {
   const safeItems = Array.isArray(items) ? items : [];
 
   if (!safeItems.length) {
-    return (
-      <p className="text-sm text-white/25 italic">No variants available.</p>
-    );
+    return <p className={`text-sm italic ${customerTheme ? "text-[var(--text-muted)]" : "text-white/25"}`}>No variants available.</p>;
   }
 
   /* ================= STYLE CONSTANTS ================= */
-  const rowStyle = `
+  const rowStyle = customerTheme ? `
+    w-full flex items-center gap-4 p-3 rounded-xl text-left
+    border border-[var(--border)] bg-[var(--surface-alt)]
+  `.trim() : `
     w-full flex items-center gap-4 p-3 rounded-xl text-left 
     border border-white/[0.06] bg-white/[0.03]
   `.trim();
@@ -35,12 +37,12 @@ export default function OrderVariantsSection({ items }: Props) {
     <div className="space-y-4">
       {/* SECTION HEADER */}
       <div className="flex items-center gap-3">
-        <div className="w-1 h-4 rounded-full" style={{ background: "#D4A97A" }} />
+        <div className={`w-1 h-4 rounded-full ${customerTheme ? "bg-[var(--accent)]" : ""}`} style={customerTheme ? undefined : { background: "#D4A97A" }} />
         <div>
-          <p className="text-xs font-semibold text-white/40 uppercase tracking-widest">
+          <p className={`text-xs font-semibold uppercase tracking-widest ${customerTheme ? "text-[var(--text)]" : "text-white/40"}`}>
             Finishes &amp; Variants
           </p>
-          <p className="text-[10px] text-white/20 uppercase tracking-wider mt-0.5">
+          <p className={`text-[10px] uppercase tracking-wider mt-0.5 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/20"}`}>
             Snapshot configuration details
           </p>
         </div>
@@ -54,11 +56,11 @@ export default function OrderVariantsSection({ items }: Props) {
           return (
             <div key={item.id} className="space-y-2">
               {/* ITEM METADATA STRIP */}
-              <div className="flex items-center justify-between border-b border-white/[0.04] pb-1.5">
-                <span className="text-[10px] font-semibold text-white/30 uppercase tracking-widest">
+              <div className={`flex items-center justify-between border-b pb-1.5 ${customerTheme ? "border-[var(--border)]" : "border-white/[0.04]"}`}>
+                <span className={`text-[10px] font-semibold uppercase tracking-widest ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>
                   Item {i + 1}
                 </span>
-                <span className="text-xs font-medium text-white/50 max-w-[70%] truncate">
+                <span className={`text-xs font-medium max-w-[70%] truncate ${customerTheme ? "text-[var(--text)]" : "text-white/50"}`}>
                   {item.furniture_snapshot?.name ?? "Unnamed Base Item"}
                 </span>
               </div>
@@ -66,8 +68,8 @@ export default function OrderVariantsSection({ items }: Props) {
               {/* VARIANT DETAILS OR EMPTY FALLBACK CONTAINER */}
               {!v ? (
                 <div
-                  className="rounded-xl px-4 py-3.5 text-xs italic text-white/25 text-left"
-                  style={{
+                  className={`rounded-xl px-4 py-3.5 text-xs italic text-left ${customerTheme ? "border border-dashed border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]" : "text-white/25"}`}
+                  style={customerTheme ? undefined : {
                     background: "rgba(255,255,255,0.01)",
                     border: "1px dashed rgba(255,255,255,0.06)",
                   }}
@@ -78,8 +80,8 @@ export default function OrderVariantsSection({ items }: Props) {
                 <div className={rowStyle}>
                   {/* TEXTURE SPECIMEN PLUG */}
                   <div
-                    className={thumbBase}
-                    style={{
+                    className={`${thumbBase} ${customerTheme ? "border border-[var(--border)] bg-[var(--surface)]" : ""}`}
+                    style={customerTheme ? undefined : {
                       background: "rgba(255,255,255,0.05)",
                       border: "1px solid rgba(255,255,255,0.08)",
                     }}
@@ -91,16 +93,16 @@ export default function OrderVariantsSection({ items }: Props) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="text-[9px] font-semibold text-white/25 tracking-widest">DEF</span>
+                      <span className={`text-[9px] font-semibold tracking-widest ${customerTheme ? "text-[var(--text-muted)]" : "text-white/25"}`}>DEF</span>
                     )}
                   </div>
 
                   {/* LABELS COLUMN */}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">
+                    <p className={`text-sm font-medium truncate ${customerTheme ? "text-[var(--text)]" : "text-white"}`}>
                       {v.name ?? "Custom Specification"}
                     </p>
-                    <p className="text-xs text-white/30 mt-0.5">
+                    <p className={`text-xs mt-0.5 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>
                       {v.price_adjustment
                         ? `+₱${Number(v.price_adjustment).toLocaleString()}`
                         : "No price adjustment"}

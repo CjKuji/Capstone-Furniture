@@ -1,16 +1,9 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, FileText, ImageIcon, Layers, MapPin, Maximize2, Package, Phone, Ruler, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import {
-  X,
-  Info,
-  ImageIcon,
-  Maximize2,
-  Layers,
-  FileText,
-} from "lucide-react";
 import ImageLightbox from "@/app/components/ImageLightbox";
 
 interface InquiryImage {
@@ -26,7 +19,17 @@ export interface InquiryItem {
   inquiry_id: string;
   title: string | null;
   description: string;
+  furniture_type?: string | null;
+  material_preference?: string | null;
+  color_preference?: string | null;
+  finish_preference?: string | null;
+  intended_use?: string | null;
   quantity: number;
+  dimension_length: number | null;
+  dimension_width: number | null;
+  dimension_height: number | null;
+  dimension_unit: "cm" | "in" | null;
+  dimensions_unknown: boolean;
   unit_price?: number;
   total_price?: number;
   created_at: string;
@@ -34,140 +37,296 @@ export interface InquiryItem {
   inquiry_images: InquiryImage[];
 }
 
+type InquirySummary = {
+  inquiry_reference_code?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+  phone_number?: string | null;
+  delivery_method?: string | null;
+  delivery_address?: string | null;
+  pickup_location?: string | null;
+  budget_preference?: string | null;
+  desired_completion_date?: string | null;
+};
+
 interface InquiryFullDetailModalProps {
   open: boolean;
   onClose: () => void;
   inquiry_items?: InquiryItem[];
+  inquiry?: InquirySummary;
+  adminTheme?: boolean;
 }
 
-export default function InquiryFullDetailModal({ open, onClose, inquiry_items = [] }: InquiryFullDetailModalProps) {
+function resolveImageUrl(imageUrl: string) {
+  const path = imageUrl.trim();
+  if (/^https?:\/\//i.test(path)) return path;
+  return supabase.storage.from("inquiries").getPublicUrl(
+    path.startsWith("inquiries/") ? path.slice("inquiries/".length) : path
+  ).data.publicUrl;
+}
+
+export default function InquiryFullDetailModal({
+  open,
+  onClose,
+  inquiry_items = [],
+  inquiry,
+  adminTheme = false,
+}: InquiryFullDetailModalProps) {
+  const [itemPage, setItemPage] = useState(0);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImages, setLightboxImages] = useState<{ url: string; id?: string }[]>([]);
   const [lightboxTitle, setLightboxTitle] = useState("");
 
-  const handleImageClick = (images: { url: string; id?: string }[], itemTitle: string) => {
-    setLightboxImages(images);
-    setLightboxTitle(itemTitle);
+  const items = useMemo(
+    () => [...inquiry_items].sort((a, b) => a.id.localeCompare(b.id)),
+    [inquiry_items]
+  );
+  const page = Math.min(itemPage, Math.max(items.length - 1, 0));
+  const item = items[page];
+  const images = useMemo(
+    () => [...(item?.inquiry_images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
+    [item]
+  );
+  const imageIndex = Math.min(activeImageIndex, Math.max(images.length - 1, 0));
+  const activeImage = images[imageIndex];
+  const activeImageUrl = activeImage ? resolveImageUrl(activeImage.image_url) : null;
+  const totalQuantity = items.reduce((sum, inquiryItem) => sum + Number(inquiryItem.quantity ?? 0), 0);
+  const isPickup = inquiry?.delivery_method?.toLowerCase().includes("pickup") ?? false;
+  const fulfillmentAddress = isPickup
+    ? inquiry?.pickup_location || "Workshop pickup location"
+    : inquiry?.delivery_address || "No delivery address provided";
+
+  const showLightbox = (selectedIndex: number) => {
+    setLightboxImages(images.map((image) => ({
+      url: resolveImageUrl(image.image_url),
+      id: image.id,
+    })));
+    setLightboxTitle(item?.title || item?.furniture_type || `Custom piece ${page + 1}`);
+    setActiveImageIndex(selectedIndex);
     setLightboxOpen(true);
   };
-
-  // Prevent background scrolling when modal is open
-  useEffect(() => {
-    if (open) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => { document.body.style.overflow = ""; };
-  }, [open]);
-
-  const sortedItems = useMemo(() => {
-    return [...inquiry_items].sort((a, b) => a.id.localeCompare(b.id));
-  }, [inquiry_items]);
 
   if (!open) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-0 sm:p-6 overflow-hidden bg-black/75 backdrop-blur-md"
-      style={{
-        zIndex: 99999,
-        opacity: open ? 1 : 0,
-        pointerEvents: open ? "auto" : "none",
-        transition: "opacity 0.2s ease-in-out",
-      }}
+      className={`fixed inset-0 z-[99999] flex items-center justify-center overflow-hidden p-3 backdrop-blur-md sm:p-6 ${adminTheme ? "bg-[rgba(22,31,26,0.72)]" : "bg-[rgba(43,29,20,0.56)]"}`}
       onClick={onClose}
     >
-      <div
-        className="relative w-full flex flex-col rounded-none sm:rounded-2xl h-screen sm:h-[calc(100vh-48px)] max-w-full sm:max-w-[95%] md:max-w-[92%] lg:max-w-[90%] xl:max-w-[85%] 2xl:max-w-[1600px] shadow-[0_24px_60px_rgba(0,0,0,0.8)] overflow-hidden border-0 sm:border border-white/[0.06] bg-[#0A0705]"
-        style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
-        onClick={(e) => e.stopPropagation()}
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inquiry-detail-title"
+        className={`${adminTheme ? "admin-inquiry-detail" : "customer-theme"} flex min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_24px_60px_rgba(59,40,27,0.22)] sm:max-w-[54rem]`}
+        style={{
+          height: "min(94dvh, 960px)",
+          maxHeight: "calc(100dvh - 2rem)",
+          minHeight: 0,
+          transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+        }}
+        onClick={(event) => event.stopPropagation()}
       >
-        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#D4A97A]/50 to-transparent flex-shrink-0" />
+        <div className="h-[2px] w-full shrink-0 bg-gradient-to-r from-transparent via-[var(--accent)]/60 to-transparent" />
 
-        {/* HEADER */}
-        <div
-          className="flex items-center justify-between px-5 sm:px-8 py-4 shrink-0 bg-[#0E0A07]"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
-        >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3 sm:px-5">
           <div className="min-w-0">
-            <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-[#D4A97A]/70 mb-0.5">
-              Inquiry Details
-            </p>
-            <h2 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">
-              Full Inquiry Breakdown
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/[0.06] transition-all duration-200 text-xs"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* SCROLLABLE BODY */}
-        <div className="overflow-y-auto flex-1 p-5 sm:p-8 space-y-8 focus:outline-none custom-scrollbar bg-gradient-to-b from-[#0A0705] to-[#070504]">
-          {sortedItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center p-12">
-              <div className="p-4 bg-neutral-900 rounded-2xl border border-neutral-800 mb-3">
-                <Info className="w-6 h-6 text-neutral-500" />
-              </div>
-              <p className="text-sm text-neutral-400 max-w-sm leading-relaxed">
-                No items or manufacturing details are currently assigned to this entry.
-              </p>
+            <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.25em] text-[var(--primary)]">Detailed Breakdown</p>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h2 id="inquiry-detail-title" className="truncate text-base font-bold tracking-tight text-[var(--text)] sm:text-lg">
+                Inquiry #{inquiry?.inquiry_reference_code || "Pending"}
+              </h2>
+              <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+                · {items.length} piece{items.length === 1 ? "" : "s"} configured
+              </span>
             </div>
-          ) : (
-            sortedItems.map((item, index) => (
-              <InquiryItemViewer
-                key={item.id}
-                item={item}
-                index={index}
-                onImageClick={handleImageClick}
-              />
-            ))
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            {inquiry?.created_at && (
+              <p className="mr-1 hidden text-right text-[11px] font-medium text-[var(--text-muted)] md:block">
+                Submitted {new Date(inquiry.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close inquiry details"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] text-sm text-[var(--text-muted)] transition-all duration-200 hover:bg-[var(--surface-alt)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--bg)] p-2.5 focus:outline-none sm:space-y-4 sm:p-4">
+          {items.length > 0 && (
+            <nav aria-label="Inquiry piece pages" className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 sm:px-3">
+              <button
+                type="button"
+                onClick={() => { setItemPage((current) => Math.max(0, current - 1)); setActiveImageIndex(0); }}
+                disabled={page === 0}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--surface-alt)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                <ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Previous</span>
+              </button>
+              <p aria-live="polite" className="text-center text-xs font-semibold text-[var(--text)]">
+                Piece {page + 1} <span className="font-normal text-[var(--text-muted)]">of {items.length}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => { setItemPage((current) => Math.min(items.length - 1, current + 1)); setActiveImageIndex(0); }}
+                disabled={page >= items.length - 1}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--surface-alt)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                <span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4" />
+              </button>
+            </nav>
           )}
 
-          {/* INQUIRY SUMMARY */}
-          {sortedItems.length > 0 && (
-            <div className="rounded-2xl p-5 sm:p-6 space-y-5 bg-[#0E0A07]/40 border border-white/[0.04]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-1 h-3.5 bg-[#D4A97A] rounded-full" />
-                <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">Inquiry Summary</h3>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-12 gap-y-4">
-                <div className="flex justify-between items-baseline gap-4 py-1.5 border-b border-white/[0.03]">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-white/30 shrink-0">Total Items</span>
-                  <span className="text-xs font-medium text-white/70 text-right">{sortedItems.length}</span>
+          {item ? (
+            <article className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-alt)] px-3 py-3 sm:px-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="h-4 w-1 shrink-0 rounded-full bg-[var(--accent)]" />
+                  <h3 className="truncate text-xs font-semibold tracking-wide text-[var(--text)] sm:text-sm">
+                    {item.title || item.furniture_type || `Custom piece ${page + 1}`} <span className="mx-1 text-[var(--text-muted)]">×</span>
+                    <span className="text-[var(--primary)]">{item.quantity}</span>
+                  </h3>
                 </div>
-                <div className="flex justify-between items-baseline gap-4 py-1.5 border-b border-white/[0.03]">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-white/30 shrink-0">Total Quantity</span>
-                  <span className="text-xs font-medium text-white/70 text-right">
-                    {sortedItems.reduce((sum, i) => sum + (i.quantity ?? 0), 0)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center pt-5" style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}>
-                <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-white/40">
-                  Items Configured: <span className="text-white font-semibold ml-1.5">{sortedItems.length}</span>
+                <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--primary)]">
+                  Piece {page + 1}
                 </span>
               </div>
+
+              <div className="grid grid-cols-1 items-start gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-12">
+                <div className="w-full min-w-0 lg:col-span-5">
+                  {activeImageUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => showLightbox(imageIndex)}
+                      className="group relative block aspect-square w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:aspect-video lg:aspect-square"
+                      aria-label={`Open reference image ${imageIndex + 1} of ${images.length}`}
+                    >
+                      <img src={activeImageUrl} alt={item.title || item.furniture_type || "Custom furniture reference"} className="h-full w-full object-contain p-3 transition-transform group-hover:scale-[1.02]" />
+                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[var(--wood-dark)]/95 px-2.5 py-1.5 text-[10px] text-[var(--on-wood)] shadow-sm">
+                        <Maximize2 className="h-3 w-3" />
+                        {images.length > 1 ? `View image ${imageIndex + 1} of ${images.length}` : "Open image"}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-alt)] sm:aspect-video lg:aspect-square">
+                      <ImageIcon className="h-6 w-6 text-[var(--text-muted)]" />
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">No reference image</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex min-w-0 flex-col gap-3 lg:col-span-7">
+                  <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 sm:p-4">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--primary)]"><Layers className="h-4 w-4" /></span>
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">Custom specifications</p>
+                        <p className="truncate text-sm font-semibold text-[var(--text)]">{item.title || item.furniture_type || `Custom piece ${page + 1}`}</p>
+                      </div>
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--text)]">{item.description || "No description provided."}</p>
+                    {(item.furniture_type || item.material_preference || item.color_preference || item.finish_preference || item.intended_use) && (
+                      <dl className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+                        {item.furniture_type && <InfoTile label="Furniture type" value={item.furniture_type} />}
+                        {item.material_preference && <InfoTile label="Material" value={item.material_preference} />}
+                        {item.color_preference && <InfoTile label="Color" value={item.color_preference} />}
+                        {item.finish_preference && <InfoTile label="Surface finish" value={item.finish_preference} />}
+                        {item.intended_use && <div className="col-span-2"><InfoTile label="Intended use / special requirements" value={item.intended_use} /></div>}
+                      </dl>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <InfoTile icon={<Package className="h-4 w-4" />} label="Quantity" value={`${item.quantity} unit${item.quantity === 1 ? "" : "s"}`} />
+                      <InfoTile icon={<FileText className="h-4 w-4" />} label="Piece ID" value={item.id.slice(0, 8).toUpperCase()} />
+                    </div>
+                    <div className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+                      <Ruler className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
+                      <div>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">Dimensions (L × W × H)</p>
+                        <p className="mt-1 text-xs font-semibold text-[var(--text)]">
+                          {item.dimensions_unknown
+                            ? "Not sure yet"
+                            : item.dimension_length != null && item.dimension_width != null && item.dimension_height != null
+                              ? `${item.dimension_length} × ${item.dimension_width} × ${item.dimension_height} ${item.dimension_unit ?? ""}`.trim()
+                              : "Not provided"}
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+
+                  {images.length > 1 && (
+                    <section className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                      <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">Reference images · {imageIndex + 1} of {images.length}</p>
+                      <div className="flex gap-2 overflow-x-auto py-1">
+                        {images.map((image, index) => (
+                          <button
+                            key={image.id || index}
+                            type="button"
+                            onClick={() => setActiveImageIndex(index)}
+                            aria-label={`Show reference image ${index + 1}`}
+                            aria-pressed={imageIndex === index}
+                            className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${imageIndex === index ? "border-[var(--primary)] ring-2 ring-[var(--accent)]/30" : "border-[var(--border)]"}`}
+                            title={`Show reference image ${index + 1}`}
+                          >
+                            <img src={resolveImageUrl(image.image_url)} alt="" className="h-full w-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {(item.unit_price !== undefined || item.total_price !== undefined) && (
+                    <section className="grid grid-cols-2 gap-2">
+                      <InfoTile label="Price per unit" value={item.unit_price !== undefined ? `₱${Number(item.unit_price).toLocaleString()}` : "—"} />
+                      <InfoTile label="Piece total" value={item.total_price !== undefined ? `₱${Number(item.total_price).toLocaleString()}` : "—"} highlight />
+                    </section>
+                  )}
+                </div>
+              </div>
+            </article>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
+              <ImageIcon className="h-6 w-6 text-[var(--text-muted)]" />
+              <p className="max-w-sm text-sm leading-relaxed text-[var(--text-muted)]">No custom piece details are attached to this inquiry.</p>
             </div>
           )}
 
-          <button
-            onClick={onClose}
-            className="w-full h-11 rounded-xl text-[10px] font-bold uppercase tracking-[0.2em] transition-all duration-200 border border-white/[0.04] bg-white/[0.01] text-white/40 hover:bg-white/[0.03] hover:text-white/70 active:scale-[0.99]"
-          >
-            Close Detail Overview
+          <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_4px_18px_rgba(59,40,27,0.06)] sm:p-5">
+            <div className="flex items-center gap-2.5"><span className="h-3.5 w-1 rounded-full bg-[var(--accent)]" /><h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text)]">Inquiry summary</h3></div>
+            <div className="grid gap-x-8 sm:grid-cols-2">
+              {inquiry?.status && <SummaryRow label="Status" value={inquiry.status.replace(/_/g, " ")} />}
+              <SummaryRow label="Total pieces" value={`${items.length}`} />
+              <SummaryRow label="Total quantity" value={`${totalQuantity}`} />
+              <SummaryRow label="Fulfillment" value={inquiry?.delivery_method || "Not specified"} />
+              {inquiry?.budget_preference && <SummaryRow label="Approximate budget" value={inquiry.budget_preference} />}
+              {inquiry?.desired_completion_date && <SummaryRow label="Desired completion" value={new Date(`${inquiry.desired_completion_date}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" })} />}
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] py-2 sm:col-span-2">
+                <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">{isPickup ? "Pickup location" : "Delivery address"}</span>
+                <span className="text-right text-xs font-medium text-[var(--text)]">{fulfillmentAddress}</span>
+              </div>
+              {inquiry?.phone_number && (
+                <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] py-2 sm:col-span-2">
+                  <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]"><Phone className="h-3 w-3" />Contact</span>
+                  <span className="text-right text-xs font-medium text-[var(--text)]">{inquiry.phone_number}</span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <button type="button" onClick={onClose} className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--primary)] transition hover:bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+            Close inquiry details
           </button>
         </div>
-      </div>
+      </section>
 
       <ImageLightbox
         images={lightboxImages}
+        initialIndex={activeImageIndex}
         isOpen={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
         title={lightboxTitle}
@@ -177,208 +336,32 @@ export default function InquiryFullDetailModal({ open, onClose, inquiry_items = 
   );
 }
 
-function InquiryItemViewer({ item, index, onImageClick }: { 
-  item: InquiryItem; 
-  index: number;
-  onImageClick: (images: { url: string; id?: string }[], itemTitle: string) => void;
-}) {
-  const [activeImgIndex, setActiveImgIndex] = useState(0);
-
-  const sortedImages = useMemo(() => {
-    if (!item.inquiry_images || item.inquiry_images.length === 0) return [];
-    return [...item.inquiry_images].sort((a, b) => a.sort_order - b.sort_order);
-  }, [item.inquiry_images]);
-
-  const resolvedImageUrl = useMemo(() => {
-    if (sortedImages.length === 0) return null;
-    let rawPath = sortedImages[activeImgIndex]?.image_url?.trim();
-    if (!rawPath) return null;
-
-    if (rawPath.startsWith("http://") || rawPath.startsWith("https://")) {
-      return rawPath;
-    }
-
-    if (rawPath.startsWith("inquiries/")) {
-      rawPath = rawPath.replace("inquiries/", "");
-    }
-
-    const { data } = supabase.storage
-      .from("inquiries")
-      .getPublicUrl(rawPath);
-
-    return data?.publicUrl || null;
-  }, [sortedImages, activeImgIndex]);
-
-  const handlePrev = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setActiveImgIndex((prev) => (prev === 0 ? sortedImages.length - 1 : prev - 1));
-  };
-
-  const handleNext = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setActiveImgIndex((prev) => (prev === sortedImages.length - 1 ? 0 : prev + 1));
-  };
-
+function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl overflow-hidden bg-[#0D0907]/60 border border-white/[0.04] shadow-inner">
-      <div
-        className="flex items-center justify-between px-5 sm:px-6 py-3.5 bg-white/[0.02]"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-1 h-4 rounded-full shrink-0" style={{ background: "#D4A97A" }} />
-          <h3 className="text-xs sm:text-sm font-semibold text-white truncate tracking-wide">
-            {item.title || "Custom Item Component"}
-            <span className="text-white/20 font-normal mx-2 text-xs">×</span>
-            <span className="text-sm font-bold text-[#D4A97A]">{item.quantity}</span>
-          </h3>
-        </div>
-        <span className="text-[9px] font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full shrink-0 ml-2 border bg-[#D4A97A]/5 text-[#D4A97A] border-[#D4A97A]/20">
-          Item {index + 1}
-        </span>
-      </div>
+    <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] py-2">
+      <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.15em] text-[var(--text-muted)]">{label}</span>
+      <span className="text-right text-xs font-medium capitalize text-[var(--text)]">{value}</span>
+    </div>
+  );
+}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-5 sm:p-6 items-start">
-        <div className="lg:col-span-5 w-full min-w-0">
-          {resolvedImageUrl ? (
-            <div
-              className="relative w-full rounded-xl overflow-hidden bg-[#050302] aspect-square sm:aspect-video lg:aspect-square border border-white/[0.04] shadow-2xl cursor-zoom-in group"
-              onClick={() => onImageClick(
-                sortedImages.map(img => ({ url: resolvedImageUrl!, id: img.id })),
-                item.title || `Item ${index + 1}`
-              )}
-            >
-              <img
-                src={resolvedImageUrl}
-                alt={item.title || "Item image"}
-                className="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-[1.02]"
-              />
-              <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-white/10 text-white/70 text-[10px] flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                <Maximize2 className="w-3 h-3" />
-                {sortedImages.length > 1 ? `${sortedImages.length} images` : 'View full size'}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl flex items-center justify-center aspect-square sm:aspect-video lg:aspect-square w-full bg-[#050302] border border-white/[0.04]">
-              <div className="p-3 bg-neutral-900 rounded-2xl border border-neutral-800 mb-1">
-                <ImageIcon className="w-6 h-6 text-neutral-500" />
-              </div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/20">
-                No Image Available
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-7 flex flex-col gap-6 w-full min-w-0">
-          {/* Item Details */}
-          <div className="w-full bg-white/[0.01] p-4 rounded-xl border border-white/[0.02]">
-            <div className="space-y-3">
-              <div>
-                <span className="text-[10px] font-mono font-bold tracking-wider text-[#A68056] uppercase bg-neutral-900 px-2 py-0.5 rounded border border-neutral-800 inline-block">
-                  Item Index: {(index + 1).toString().padStart(2, "0")}
-                </span>
-                <h4 className="font-bold text-base text-white tracking-wide leading-tight mt-2">
-                  {item.title || "Custom Requested Item"}
-                </h4>
-              </div>
-
-              <hr className="border-neutral-900" />
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 bg-neutral-900/40 border border-neutral-800 rounded-xl flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] block font-medium text-neutral-500 uppercase tracking-wider">Quantity</span>
-                    <span className="text-xs font-mono font-bold text-[#D4A97A] mt-0.5 block">{item.quantity} Units</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-neutral-900/40 border border-neutral-800 rounded-xl flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-400">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-[10px] block font-medium text-neutral-500 uppercase tracking-wider">Item ID</span>
-                    <span className="text-xs font-mono text-neutral-300 font-medium mt-0.5 block truncate max-w-[80px]">
-                      {item.id?.substring(0, 8).toUpperCase() || "N/A"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {item.description && (
-                <div className="space-y-2">
-                  <span className="text-[10px] font-bold uppercase text-[#A68056] tracking-wider block">
-                    Description
-                  </span>
-                  <div className="text-sm text-neutral-300 bg-neutral-900/40 border border-neutral-800 p-4 rounded-xl leading-relaxed whitespace-pre-wrap font-sans shadow-inner">
-                    {item.description}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Image Gallery */}
-          {sortedImages.length > 0 && (
-            <div className="w-full bg-white/[0.01] p-4 rounded-xl border border-white/[0.02]">
-              <div className="space-y-3">
-                <span className="text-[10px] font-bold uppercase text-[#A68056] tracking-wider block">
-                  Attached Images ({sortedImages.length})
-                </span>
-                <div className="flex items-center gap-2 overflow-x-auto py-1 custom-scrollbar">
-                  {sortedImages.map((img, thumbIdx) => {
-                    let thumbPath = img.image_url?.trim();
-                    let finalThumbUrl = thumbPath;
-                    if (thumbPath && !thumbPath.startsWith("http")) {
-                      if (thumbPath.startsWith("inquiries/")) thumbPath = thumbPath.replace("inquiries/", "");
-                      finalThumbUrl = supabase.storage.from("inquiries").getPublicUrl(thumbPath).data?.publicUrl || "";
-                    }
-
-                    return (
-                      <button
-                        key={img.id || thumbIdx}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveImgIndex(thumbIdx);
-                        }}
-                        className={`relative w-20 h-20 rounded-xl border overflow-hidden bg-neutral-900 flex-shrink-0 transition-all duration-200 ${
-                          activeImgIndex === thumbIdx
-                            ? "border-[#D4A97A] ring-2 ring-[#D4A97A]/30 scale-105 shadow-xl"
-                            : "border-neutral-800 hover:border-neutral-600"
-                        }`}
-                      >
-                        <img src={finalThumbUrl} alt="Preview" className="w-full h-full object-cover" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Pricing */}
-          {(item.unit_price !== undefined || item.total_price !== undefined) && (
-            <div className="p-4 rounded-xl bg-gradient-to-b from-neutral-900 to-neutral-950 border border-neutral-800 space-y-2.5 select-none shadow-lg">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span className="font-medium">Price per Unit</span>
-                <span className="font-mono font-bold text-neutral-200">
-                  {item.unit_price ? `₱${item.unit_price.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "₱0.00"}
-                </span>
-              </div>
-              <div className="h-[1px] bg-neutral-800" />
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">Combined Total</span>
-                <span className="text-base font-mono font-black text-[#D4A97A]">
-                  {item.total_price ? `₱${item.total_price.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "₱0.00"}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
+function InfoTile({
+  icon,
+  label,
+  value,
+  highlight = false,
+}: {
+  icon?: React.ReactNode;
+  label: string;
+  value: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+      {icon && <span className="shrink-0 text-[var(--primary)]">{icon}</span>}
+      <div className="min-w-0">
+        <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">{label}</p>
+        <p className={`mt-0.5 break-words whitespace-normal text-xs font-semibold ${highlight ? "text-[var(--primary)]" : "text-[var(--text)]"}`}>{value}</p>
       </div>
     </div>
   );

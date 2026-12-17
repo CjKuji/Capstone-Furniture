@@ -109,6 +109,7 @@ export function useOrderCharges(orderId: string) {
   return {
     charges: (chargesQuery.data ?? []) as OrderCharge[],
     isLoading: chargesQuery.isLoading,
+    refetch: chargesQuery.refetch,
     createCharge,
     editCharge,
     removeCharge: (chargeId: string) => deleteMutation.mutateAsync(chargeId),

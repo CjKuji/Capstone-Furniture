@@ -11,6 +11,9 @@ type Props = {
   isLoading: boolean;
   currentUserId?: string;
   senderType?: "customer" | "admin";
+  customerName?: string;
+  customerTheme?: boolean;
+  adminTheme?: boolean;
 };
 
 export default function ChatMessages({
@@ -18,7 +21,11 @@ export default function ChatMessages({
   isLoading,
   currentUserId,
   senderType = "customer",
+  customerName,
+  customerTheme = false,
+  adminTheme = false,
 }: Props) {
+  const themed = customerTheme || adminTheme;
   const rendered = useMemo(() => {
     if (!messages?.length) return [];
 
@@ -49,14 +56,18 @@ export default function ChatMessages({
       const senderName = isMine
         ? "You"
         : msg.sender_type === "admin"
-          ? "Admin"
-          : "Customer";
+          ? customerTheme ? "Workshop" : "Admin"
+          : msg.sender_type === "customer"
+            ? adminTheme ? msg.sender?.name || customerName || "Customer" : "Customer"
+            : "System";
+      const senderRole =
+        customerTheme && msg.sender_type === "admin" ? "Workshop" : msg.sender_type;
 
       return {
         msg,
         isMine,
         senderName,
-        senderRole: msg.sender_type,
+        senderRole,
         showDateSeparator,
         dateLabel: currentDate,
         showSenderName: !prevSameSender,
@@ -64,15 +75,15 @@ export default function ChatMessages({
         isGroupedBottom: !!nextSameSender,
       };
     });
-  }, [messages, currentUserId, senderType]);
+  }, [messages, currentUserId, senderType, customerName, customerTheme, adminTheme]);
 
   /* ── LOADING ── */
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-5 w-5 rounded-full border-2 border-[#D4A97A]/30 border-t-[#D4A97A] animate-spin" />
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/25 animate-pulse">
+          <div className={`h-5 w-5 rounded-full border-2 animate-spin ${themed ? "border-[var(--border)] border-t-[var(--primary)]" : "border-[#D4A97A]/30 border-t-[#D4A97A]"}`} />
+          <p className={`text-xs font-medium animate-pulse ${themed ? "text-[var(--text-muted)]" : "text-white/45"}`}>
             Loading conversation...
           </p>
         </div>
@@ -85,14 +96,14 @@ export default function ChatMessages({
     return (
       <div className="flex items-center justify-center py-16">
         <div className="text-center space-y-2">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-[#2A1F14] bg-[#160F08]">
-            <span className="text-[#7A5C3A] text-lg">✦</span>
+          <div className={`mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border ${themed ? "border-[var(--border)] bg-[var(--surface-alt)]" : "border-[#2A1F14] bg-[#160F08]"}`}>
+            <span className={`text-lg ${themed ? "text-[var(--primary)]" : "text-[#7A5C3A]"}`}>✦</span>
           </div>
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-white/30">
+          <p className={`text-sm font-semibold ${themed ? "text-[var(--text)]" : "text-white/60"}`}>
             No messages yet
           </p>
-          <p className="text-[10px] text-white/20">
-            Start the conversation below
+          <p className={`text-xs ${themed ? "text-[var(--text-muted)]" : "text-white/40"}`}>
+            Send a message to get started
           </p>
         </div>
       </div>
@@ -107,11 +118,11 @@ export default function ChatMessages({
           {/* DATE CHIP */}
           {item.showDateSeparator && (
             <div className="flex items-center gap-3 py-4">
-              <div className="h-px flex-1 bg-[#2A1F14]" />
-              <div className="rounded-full border border-[#2A1F14] bg-[#0B0704] px-3 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[#7A5C3A]">
+              <div className={`h-px flex-1 ${themed ? "bg-[var(--border)]" : "bg-[#2A1F14]"}`} />
+              <div className={`rounded-full border px-3 py-1 text-[11px] font-medium ${themed ? "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]" : "border-[#2A1F14] bg-[#0B0704] text-[#A28769]"}`}>
                 {item.dateLabel}
               </div>
-              <div className="h-px flex-1 bg-[#2A1F14]" />
+              <div className={`h-px flex-1 ${themed ? "bg-[var(--border)]" : "bg-[#2A1F14]"}`} />
             </div>
           )}
 
@@ -124,6 +135,8 @@ export default function ChatMessages({
             showSenderName={item.showSenderName}
             isGroupedTop={item.isGroupedTop}
             isGroupedBottom={item.isGroupedBottom}
+            customerTheme={customerTheme}
+            adminTheme={adminTheme}
           />
         </div>
       ))}

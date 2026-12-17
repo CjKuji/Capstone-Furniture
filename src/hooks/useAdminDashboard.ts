@@ -18,7 +18,11 @@ export const dashboardKeys = {
    - Subscribes to real-time changes on all relevant tables
    - Automatically invalidates & refetches on any change
    ========================================================= */
-export function useAdminDashboard() {
+export function useAdminDashboard({
+  subscribeToUpdates = true,
+}: {
+  subscribeToUpdates?: boolean;
+} = {}) {
   const queryClient = useQueryClient();
 
   // --- React Query fetch ---
@@ -35,6 +39,8 @@ export function useAdminDashboard() {
 
   // --- Real-time subscriptions for all dashboard-relevant tables ---
   useEffect(() => {
+    if (!subscribeToUpdates) return;
+
     // Helper: invalidate dashboard queries
     const invalidate = () => {
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
@@ -109,7 +115,7 @@ export function useAdminDashboard() {
       supabase.removeChannel(furnitureChannel);
       supabase.removeChannel(profilesChannel);
     };
-  }, [queryClient]);
+  }, [queryClient, subscribeToUpdates]);
 
   return queryResult;
 }

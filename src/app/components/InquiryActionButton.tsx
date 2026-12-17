@@ -7,6 +7,7 @@ import { useUpdateInquiryStatus } from "@/hooks/useAdminInquiry";
 export type SynchronizedInquiryStatus = 
   | "requested" 
   | "under_review" 
+  | "verifying_payment"
   | "cancelled" 
   | "in_production" 
   | "in_transit" 
@@ -26,11 +27,12 @@ interface InquiryActionButtonsProps {
     inquiry_charges?: any[] | null; 
   };
   supabaseClient: SupabaseClient; 
-  currentAdminId?: string;       
+  currentAdminId?: string;
+  onOpenQuote: () => void;
 }
 
 const baseBtnClass =
-  "flex items-center justify-center h-9 w-full rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 border backdrop-blur-sm text-center active:scale-[0.97] select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+  "flex h-11 w-full items-center justify-center rounded-xl border px-4 text-xs font-semibold text-center transition-all duration-200 active:scale-[0.99] select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 
 const styles = {
   primary: "bg-[#D4A97A] text-[#1C1209] border-[#D4A97A] hover:bg-[#E5BC8E] shadow-sm",
@@ -44,6 +46,7 @@ export const InquiryActionButtons: React.FC<InquiryActionButtonsProps> = ({
   inquiry,
   supabaseClient, 
   currentAdminId = "system-admin",
+  onOpenQuote,
 }) => {
   const { mutateAsync: updateStatus, isPending } = useUpdateInquiryStatus();
 
@@ -53,6 +56,7 @@ export const InquiryActionButtons: React.FC<InquiryActionButtonsProps> = ({
     
     // Fallback parsing strategy checking nested structures and variation names
     const directChargeString = (inquiry.charge_status || inquiry.chargeStatus || "").toLowerCase().trim();
+    const normalizedChargeStatus = directChargeString || "none";
     
     let resolvedChargesAccepted = directChargeString === "accepted";
     
@@ -75,11 +79,14 @@ export const InquiryActionButtons: React.FC<InquiryActionButtonsProps> = ({
     
     const isPickupTrack = normalizedDeliveryMethod.includes("pickup");
     const isPaymentReceived = normalizedPaymentStatus === "partially_paid" || normalizedPaymentStatus === "fully_paid";
-    const isClearedForProduction = resolvedChargesAccepted && isPaymentReceived;
+    const isPaymentCleared = !["pending_verification", "rejected"].includes(normalizedPaymentStatus);
+    const isClearedForProduction = resolvedChargesAccepted && isPaymentReceived && isPaymentCleared;
     const isFullyPaid = normalizedPaymentStatus === "fully_paid";
 
     return {
       normalizedStatus,
+      normalizedPaymentStatus,
+      normalizedChargeStatus,
       isPickupTrack,
       isChargesAccepted: resolvedChargesAccepted,
       isClearedForProduction,
@@ -87,7 +94,15 @@ export const InquiryActionButtons: React.FC<InquiryActionButtonsProps> = ({
     };
   }, [inquiry]);
 
-  const { normalizedStatus, isPickupTrack, isChargesAccepted, isClearedForProduction, isFullyPaid } = evaluatedMetrics;
+  const {
+    normalizedStatus,
+    normalizedPaymentStatus,
+    normalizedChargeStatus,
+    isPickupTrack,
+    isChargesAccepted,
+    isClearedForProduction,
+    isFullyPaid,
+  } = evaluatedMetrics;
   const activeButtons: React.ReactNode[] = [];
 
   // ── PHASE 1: REQUESTED INCOMING STATE ──
@@ -107,7 +122,26 @@ export const InquiryActionButtons: React.FC<InquiryActionButtonsProps> = ({
 
   // ── PHASE 2: ADMINISTRATIVE REVIEW AND PRICING LIFECYCLE ──
   if (normalizedStatus === "under_review") {
-    if (isClearedForProduction) {
+    if (!isChargesAccepted) {
+      const quoteActionLabel =
+        normalizedChargeStatus === "rejected"
+          ? "Revise Quote"
+          : normalizedChargeStatus === "pending"
+            ? "Edit Quote"
+            : "Create Quote";
+
+      activeButtons.push(
+        <button
+          key="manage-quote"
+          type="button"
+          disabled={isPending}
+          className={`${baseBtnClass} ${styles.primary}`}
+          onClick={onOpenQuote}
+        >
+          {isPending ? "Please Wait..." : quoteActionLabel}
+        </button>
+      );
+    } else if (isClearedForProduction) {
       activeButtons.push(
         <button
           key="start-production"
@@ -127,7 +161,11 @@ export const InquiryActionButtons: React.FC<InquiryActionButtonsProps> = ({
           disabled
           className={`${baseBtnClass} ${styles.dark}`}
         >
-          {!isChargesAccepted ? "Awaiting Quote Acceptance" : "Awaiting Deposit Payment"}
+          {normalizedPaymentStatus === "pending_verification"
+            ? "Verify Payment Before Production"
+            : normalizedPaymentStatus === "rejected"
+              ? "Payment Retry Needed"
+              : "Awaiting Deposit Payment"}
         </button>
       );
     }

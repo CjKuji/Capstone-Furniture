@@ -225,6 +225,10 @@ export type Order = {
   delivery_notes?: string;
   admin_notes?: string;
 
+  production_started_at?: string;
+  estimated_handoff_from?: string;
+  estimated_handoff_to?: string;
+
   order_reference_code?: string;
 
   created_at: string;
@@ -280,6 +284,10 @@ export type OrderRow = {
   phone_number: string | null;
 
   delivery_notes: string | null;
+
+  production_started_at?: string | null;
+  estimated_handoff_from?: string | null;
+  estimated_handoff_to?: string | null;
 
   order_reference_code: string | null;
 

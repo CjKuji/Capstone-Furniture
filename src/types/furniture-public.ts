@@ -104,7 +104,7 @@ export type FurniturePublicListItem = {
 
   base_price: number;
 
-
+  production_days: number | null;
 
   width_cm: number | null;
 
@@ -159,11 +159,8 @@ export type FurniturePublicDetail = {
 
   description: string | null;
 
-
-
   base_price: number;
-
-
+  production_days: number | null;
 
   model_url: string | null;
 

@@ -207,12 +207,12 @@ export default function Navbar() {
             aria-label="Woodforge Home"
             className="flex items-center shrink-0 group py-1"
           >
-            <div className="relative w-40 h-10 sm:w-48 sm:h-12 transition-transform group-hover:scale-[1.01] duration-200">
+            <div className="relative w-48 h-12 sm:w-56 sm:h-14 transition-transform group-hover:scale-[1.01] duration-200">
               <Image 
                 src="https://havfynxlaoaieomuomzy.supabase.co/storage/v1/object/public/System-Assets/Logo.png"
                 alt="Woodforge Logo"
                 fill
-                sizes="(max-width: 640px) 160px, 192px"
+                sizes="(max-width: 640px) 192px, 224px"
                 className="object-contain object-left"
                 priority
               />

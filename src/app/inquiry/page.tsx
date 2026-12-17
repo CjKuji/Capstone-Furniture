@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQueries } from "@tanstack/react-query";
 import { 
   Plus, 
   Package, 
@@ -16,6 +17,19 @@ import InquiryCard from "@/app/components/InquiryCard";
 import CreateInquiryModal from "@/app/components/InquiryModal"; 
 import { useUserInquiries } from "@/hooks/useUserInquiry"; 
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { paymentKeys } from "@/hooks/useFetchPayments";
+import { fetchPaymentsByInquiry } from "@/services/payments/fetchPaymentService";
+import { inquiryNeedsCustomerAttention } from "@/utils/inquiryCustomerWorkflow";
+import type { InquiryData } from "@/hooks/useUserInquiry";
+
+type InquiryFilter = "all" | "attention" | "progress" | "completed";
+
+const INQUIRY_FILTERS: { key: InquiryFilter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "attention", label: "Needs attention" },
+  { key: "progress", label: "In progress" },
+  { key: "completed", label: "Completed" },
+];
 
 /* ─────────────────────────────────────────────────────────────
     PAYMENT MODAL — Isolated Search Params Boundary
@@ -121,14 +135,14 @@ function PaymentSuccessModal() {
           <span className="text-[#D4A97A] font-mono">
             {isLoading ? "..." : displayCode}
           </span>
-          .{isInquiry ? " Your workshop inquiry manifest has transitioned to an official build queue." : " Your manifest has been updated."}
+            .{isInquiry ? " Your inquiry has been updated." : " Your order has been updated."}
         </p>
 
         <button
           onClick={closeModal}
           className="w-full py-4 bg-[#D4A97A] hover:bg-white text-[#0F0A06] text-[10px] font-black uppercase tracking-[0.2em] rounded-xl transition-all active:scale-[0.98]"
         >
-          Return to Workspace
+          {isInquiry ? "Back to inquiries" : "Back to orders"}
         </button>
       </div>
     </div>
@@ -140,11 +154,54 @@ function PaymentSuccessModal() {
 ───────────────────────────────────────────────────────────── */
 function InquiryManagementContent() {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [activeFilter, setActiveFilter] = useState<InquiryFilter>("all");
+  const [submittedInquiryId, setSubmittedInquiryId] = useState<string | null>(null);
   const searchParams = useSearchParams();
   const { data: inquiries, isLoading, error, refetch } = useUserInquiries();
+  const inquiryList = useMemo(() => inquiries ?? [], [inquiries]);
+  const inquiryPaymentSummaries = useQueries({
+    queries: inquiryList.map((inquiry) => ({
+      queryKey: paymentKeys.byInquiry(inquiry.id),
+      queryFn: () => fetchPaymentsByInquiry(inquiry.id),
+      staleTime: 5000,
+    })),
+  });
+  const needsAttention = (inquiry: InquiryData) => {
+    const inquiryIndex = inquiryList.findIndex((entry) => entry.id === inquiry.id);
+    const totalPaid = inquiryPaymentSummaries[inquiryIndex]?.data?.totalPaid ?? 0;
+    return inquiryNeedsCustomerAttention(inquiry, totalPaid);
+  };
+  const inquiryCounts = {
+    all: inquiryList.length,
+    attention: inquiryList.filter(needsAttention).length,
+    progress: inquiryList.filter((inquiry) =>
+      inquiry.status !== "completed" &&
+      inquiry.status !== "cancelled" &&
+      !needsAttention(inquiry)
+    ).length,
+    completed: inquiryList.filter((inquiry) => inquiry.status === "completed").length,
+  };
+  const filteredInquiries = inquiryList.filter((inquiry) => {
+    if (activeFilter === "attention") return needsAttention(inquiry);
+    if (activeFilter === "progress") {
+      return inquiry.status !== "completed" &&
+        inquiry.status !== "cancelled" &&
+        !needsAttention(inquiry);
+    }
+    if (activeFilter === "completed") return inquiry.status === "completed";
+    return true;
+  });
 
   const handleOpenModal = () => setIsModalOpen(true);
   const handleCloseModal = () => setIsModalOpen(false);
+
+  useEffect(() => {
+    if (!submittedInquiryId || !inquiryList.some((inquiry) => inquiry.id === submittedInquiryId)) return;
+    document.getElementById(`inquiry-${submittedInquiryId}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [submittedInquiryId, inquiryList]);
 
   // Balanced Synchronization Realtime Handler for Post-checkout hooks
   useEffect(() => {
@@ -171,18 +228,18 @@ function InquiryManagementContent() {
 
       <main className="relative z-10 pt-8 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
         
-        {/* EXECUTIVE HEADER BLOCK */}
+        {/* PAGE HEADER */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-white/5">
           <Reveal>
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[#A68056] uppercase text-[10px] font-black tracking-[0.2em]">
-                <ShieldCheck className="w-3.5 h-3.5" /> Workspace Control Panel
+                <ShieldCheck className="w-3.5 h-3.5" /> My account
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight uppercase font-mono">
-                Design <span className="text-[#D4A97A] font-light italic text-2xl lowercase font-sans">Inquiries</span>
+                My inquiries
               </h1>
               <p className="text-white/40 text-sm max-w-2xl leading-relaxed">
-                Track your custom furniture requests, view pricing confirmations, and chat live with our master craftsmen.
+                Track your requests, review quotes, and message the workshop.
               </p>
             </div>
           </Reveal>
@@ -192,7 +249,7 @@ function InquiryManagementContent() {
               onClick={handleOpenModal}
               className="flex items-center justify-center gap-2 bg-[#D4A97A] hover:bg-[#C4976A] active:scale-95 px-5 h-9 rounded-xl font-bold text-[#1C1209] text-[10px] uppercase tracking-wider transition-all shadow-lg shadow-[#D4A97A]/10 w-full md:w-fit"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[3]" /> New Inquiry
+              <Plus className="w-3.5 h-3.5 stroke-[3]" /> New inquiry
             </button>
           </div>
         </div>
@@ -200,27 +257,18 @@ function InquiryManagementContent() {
         {/* COMPOSER APP LAYER DISPATCH FLOW STATES */}
         {isLoading ? (
           /* MATRIX SHIMMER LOADING COMPONENT OVERLAY (Synced directly with high-density admin cards) */
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
+          <div className="space-y-2">
             {Array.from({ length: 3 }).map((_, i) => (
               <div 
                 key={i} 
-                className="animate-pulse flex flex-col w-full h-[410px] rounded-xl overflow-hidden border border-[#362719] bg-[#120D08]/50 p-4 gap-3.5"
+                className="animate-pulse flex h-[4.5rem] items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4"
               >
-                <div className="flex justify-between items-center border-b border-[#21180F] pb-2.5">
-                  <div className="space-y-2">
-                    <div className="h-4 w-28 bg-white/10 rounded" />
-                    <div className="h-3 w-20 bg-white/5 rounded" />
-                  </div>
-                  <div className="h-5 w-16 bg-white/5 rounded-md" />
+                <div className="space-y-2">
+                  <div className="h-3.5 w-36 rounded bg-[var(--surface-alt)]" />
+                  <div className="h-3 w-48 max-w-[50vw] rounded bg-[var(--surface-alt)]" />
                 </div>
-                <div className="h-1.5 w-full bg-white/5 rounded" />
-                <div className="h-11 w-full bg-white/[0.02] border border-[#21180F] rounded-lg" />
-                <div className="h-20 w-full bg-white/[0.01] border border-[#21180F] rounded-lg" />
-                <div className="h-14 w-full bg-white/[0.01] border border-[#21180F] rounded-lg" />
-                <div className="mt-auto pt-1 grid grid-cols-2 gap-2">
-                  <div className="h-8 bg-white/5 rounded-lg" />
-                  <div className="h-8 bg-white/10 rounded-lg" />
-                </div>
+                <div className="h-6 w-20 rounded-full bg-[var(--surface-alt)]" />
+                <div className="hidden h-8 w-24 rounded bg-[var(--surface-alt)] sm:block" />
               </div>
             ))}
           </div>
@@ -229,16 +277,16 @@ function InquiryManagementContent() {
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-red-500/10 text-red-400 mb-2">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-bold text-red-200">Database Connection Failed</h3>
+            <h3 className="text-sm font-bold text-red-200">Couldn’t load your inquiries</h3>
             <p className="text-xs text-red-400/80 font-mono max-w-md mx-auto leading-relaxed bg-black/30 p-3 rounded-xl border border-red-900/30">
-              {error instanceof Error ? error.message : "Error connecting to your remote inquiry database channels."}
+              {error instanceof Error ? error.message : "Please try again in a moment."}
             </p>
             <button
               type="button"
               onClick={() => refetch()}
               className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#D4A97A] hover:text-white bg-[#D4A97A]/5 hover:bg-[#D4A97A]/10 border border-[#D4A97A]/20 px-4 py-2 rounded-lg transition-all"
             >
-              Retry Stream Connection
+              Try again
             </button>
           </div>
         ) : !inquiries || inquiries.length === 0 ? (
@@ -251,7 +299,7 @@ function InquiryManagementContent() {
                 No inquiries yet.
               </h2>
               <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-[var(--text-muted)]">
-                Start a custom request and our workshop team can help bring your idea to life.
+                Send us a custom request and we’ll help you plan it.
               </p>
             </div>
             <button
@@ -260,24 +308,57 @@ function InquiryManagementContent() {
               className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)]"
             >
               <Plus className="h-4 w-4" />
-              New Inquiry
+              New inquiry
             </button>
           </div>
         ) : (
-          /* DISPLAY RENDER GRID MAP SYSTEM (Updated to dynamic 3-column layout) */
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
-            {inquiries.map((inquiry) => {
-              const conversation = inquiry.conversations?.[0] || undefined;
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Filter inquiries">
+              {INQUIRY_FILTERS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveFilter(key)}
+                  aria-pressed={activeFilter === key}
+                  className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                    activeFilter === key
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {label}
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    activeFilter === key ? "bg-white/15" : "bg-[var(--surface-alt)]"
+                  }`}>
+                    {inquiryCounts[key]}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {filteredInquiries.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-4 py-8 text-center">
+                <p className="text-sm font-semibold text-[var(--text)]">{activeFilter === "attention" ? "No inquiries need your attention." : activeFilter === "progress" ? "No inquiries in progress." : "No completed inquiries."}</p>
+                <button type="button" onClick={() => setActiveFilter("all")} className="mt-2 text-xs font-semibold text-[var(--primary)] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+                  View all inquiries
+                </button>
+              </div>
+            ) : (
+              <>
+                {filteredInquiries.map((inquiry) => {
+                  const conversation = inquiry.conversations?.[0] || undefined;
 
-              return (
-                <InquiryCard 
-                  key={inquiry.id} 
-                  inquiry={inquiry} 
-                  conversation={conversation} 
-                  userId={inquiry.user_id}
-                />
-              );
-            })}
+                  return (
+                    <InquiryCard
+                      key={inquiry.id}
+                      inquiry={inquiry}
+                      conversation={conversation}
+                      userId={inquiry.user_id}
+                      autoOpen={inquiry.id === submittedInquiryId}
+                    />
+                  );
+                })}
+              </>
+            )}
           </div>
         )}
       </main>
@@ -286,6 +367,10 @@ function InquiryManagementContent() {
       <CreateInquiryModal 
         isOpen={isModalOpen} 
         onClose={handleCloseModal} 
+        onSubmitted={(inquiryId) => {
+          setSubmittedInquiryId(inquiryId);
+          setActiveFilter("all");
+        }}
       />
 
       {/* ISOLATED PAYMENT SUCCESS MODAL CONFIGURATION PORTAL */}

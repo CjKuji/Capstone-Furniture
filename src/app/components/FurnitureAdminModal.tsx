@@ -85,6 +85,7 @@ export default function FurnitureModalContainer({
     errors.assets,
     errors.dimensions,
     errors.basePrice,
+    errors.productionDays,
     errors.general,
   ].filter(Boolean) as string[];
 
@@ -178,14 +179,14 @@ export default function FurnitureModalContainer({
           isOpen ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"
         }`}
       >
-        <div className="w-full max-w-md bg-[#0A0705] border border-white/[0.06] rounded-2xl p-8 text-center shadow-2xl">
+        <div className="admin-furniture-modal admin-furniture-modal-shell w-full max-w-md rounded-2xl border p-8 text-center shadow-2xl">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-            <X className="w-8 h-8 text-red-400" />
+            <X className="w-8 h-8 text-red-600" />
           </div>
-          <p className="text-sm font-medium text-white/60">Furniture item not found.</p>
+          <p className="text-sm font-medium text-[var(--admin-modal-muted)]">Furniture item not found.</p>
           <button
             onClick={handleClose}
-            className="mt-4 px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white/70 text-sm hover:bg-white/10 transition"
+            className="mt-4 rounded-lg border border-[var(--admin-modal-border)] bg-[var(--admin-modal-subpanel)] px-4 py-2 text-sm text-[var(--admin-modal-text)] transition hover:bg-[var(--admin-modal-border)]"
           >
             Close
           </button>
@@ -201,10 +202,10 @@ export default function FurnitureModalContainer({
     <div
       role="dialog"
       aria-modal="true"
-      className={`fixed inset-0 z-[99999] flex items-center justify-center p-0 sm:p-4 backdrop-blur-md overflow-hidden transition-all duration-300 ease-out ${
+      className={`admin-furniture-modal fixed inset-0 z-[99999] flex items-center justify-center overflow-hidden p-0 backdrop-blur-sm transition-all duration-300 ease-out sm:p-4 ${
         isOpen ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"
       }`}
-      style={{ backgroundColor: "rgba(6, 4, 3, 0.9)", willChange: "opacity" }}
+      style={{ backgroundColor: "rgba(38, 53, 45, 0.58)", willChange: "opacity" }}
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
       <div
@@ -212,27 +213,23 @@ export default function FurnitureModalContainer({
           relative w-full flex flex-col
           rounded-none sm:rounded-2xl
           h-[100dvh] sm:h-[calc(100vh-32px)]
-          max-w-full sm:max-w-[96%] xl:max-w-[1400px]
-          shadow-[0_32px_64px_rgba(0,0,0,0.8)] overflow-hidden
-          border-0 sm:border border-white/[0.06] bg-[#0A0705]
+          max-w-full sm:max-w-[96%] xl:max-w-[1320px]
+          shadow-[0_24px_64px_rgba(38,53,45,0.24)] overflow-hidden
+          admin-furniture-modal-shell border-0 sm:border
           transition-all duration-300 ease-out
           ${isAnimateIn ? "scale-100 translate-y-0" : "scale-[0.985] translate-y-3"}
         `}
         style={{ willChange: "transform, opacity" }}
       >
-        {/* Decorative Top Accent Line */}
-        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#D4A97A]/60 to-transparent flex-shrink-0" />
-
         {/* ── HEADER ── */}
         <div
-          className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-[#0E0A07]"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+          className="flex shrink-0 items-center justify-between border-b border-[var(--admin-modal-border)] bg-[var(--admin-modal-surface)] px-4 py-4 sm:px-6"
         >
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm sm:text-lg font-bold text-white tracking-tight truncate">
+            <h2 className="truncate text-lg font-semibold tracking-tight text-[var(--admin-modal-text)]">
               {mode === "edit" ? "Edit Product" : "Add New Product"}
             </h2>
-            <p className="text-[11px] text-white/40 mt-0.5 truncate">
+            <p className="mt-1 truncate text-xs text-[var(--admin-modal-muted)]">
               {mode === "edit"
                 ? "Update product details, assets, and variants"
                 : "Fill in the details to create a new product entry"}
@@ -242,7 +239,7 @@ export default function FurnitureModalContainer({
           <button
             type="button"
             onClick={handleClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/[0.08] transition-all duration-200 shrink-0 ml-3"
+            className="ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--admin-modal-border)] text-[var(--admin-modal-muted)] transition-colors duration-150 hover:bg-[var(--admin-modal-subpanel)] hover:text-[var(--admin-modal-text)]"
             aria-label="Close modal"
           >
             <X size={16} />
@@ -250,38 +247,39 @@ export default function FurnitureModalContainer({
         </div>
 
         {/* ── MOBILE 3D VIEWER TOGGLE BAR ── */}
-        <div className="lg:hidden shrink-0 px-4 py-2.5 bg-[#0E0A07]/50 border-b border-white/[0.04]">
+        <div className="admin-modal-form shrink-0 px-4 py-2.5 lg:hidden">
           <button
             type="button"
             onClick={() => setShow3DViewer(!show3DViewer)}
-            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.05] transition text-sm"
+            disabled={!modelPreviewUrl}
+            aria-disabled={!modelPreviewUrl}
+            className="flex min-h-11 w-full items-center justify-between rounded-xl border border-[var(--admin-modal-border)] bg-[var(--admin-modal-subpanel)] px-4 py-2.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-55"
           >
             <div className="flex items-center gap-2.5">
-              <Monitor className="w-4 h-4 text-[#D4A97A]" />
-              <span className="text-white/80 font-medium">3D Preview</span>
+              <Monitor className="h-4 w-4 text-[var(--admin-modal-primary)]" />
+              <span className="font-medium text-[var(--admin-modal-text)]">3D Preview</span>
               {modelPreviewUrl && (
-                <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="rounded-md border border-[#35613B]/20 bg-[#E4EFE7] px-2 py-0.5 text-[10px] text-[#35613B]">
                   Active
                 </span>
               )}
             </div>
             <ChevronRight 
-              className={`w-4 h-4 text-white/40 transition-transform duration-200 ${show3DViewer ? 'rotate-90' : ''}`} 
+              className={`h-4 w-4 text-[var(--admin-modal-muted)] transition-transform duration-200 ${show3DViewer ? 'rotate-90' : ''}`} 
             />
           </button>
         </div>
 
         {/* ── SPLIT BODY ── */}
-        <div className="flex flex-1 min-h-0 overflow-hidden bg-gradient-to-b from-[#0A0705] to-[#070504]">
+        <div className="admin-furniture-modal-shell flex min-h-0 flex-1 overflow-hidden">
           <div className="w-full h-full flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
 
             {/* ── LEFT: 3D VIEWPORT (Sticky/Pinned on Desktop, Collapsible on Mobile) ── */}
-            <div className={`
-              lg:w-[45%] lg:h-full flex flex-col shrink-0 bg-[#050302] 
-              border-b lg:border-b-0 lg:border-r border-white/[0.04]
-              ${show3DViewer ? 'h-[50vh]' : 'h-0 lg:h-full'}
+            <div             className={`admin-model-viewport
+              shrink-0 flex-col border-b lg:h-full lg:w-[40%] lg:border-b-0 lg:border-r lg:border-[var(--admin-modal-border)]
+              ${show3DViewer ? 'flex h-[50vh]' : 'hidden h-0'}
+              lg:flex
               transition-all duration-300 ease-in-out
-              lg:block hidden
             `}>
               <div
                 className="px-5 py-3 bg-white/[0.01] flex items-center justify-between shrink-0"
@@ -334,7 +332,7 @@ export default function FurnitureModalContainer({
                       </span>
                     </div>
                     <div className="max-w-xs space-y-2">
-                      <p className="text-xs font-bold uppercase tracking-wider text-white/50">
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/70">
                         No 3D Model Attached
                       </p>
                       <p className="text-[11px] text-white/30 leading-relaxed">
@@ -347,17 +345,34 @@ export default function FurnitureModalContainer({
             </div>
 
             {/* ── RIGHT: FORMS (Scrolled Container) ── */}
-            <div className="w-full lg:w-[55%] h-auto lg:h-full overflow-y-auto overflow-x-hidden">
-              <div className="p-4 sm:p-6 lg:p-8 space-y-5">
+            <div className="admin-modal-form w-full h-auto overflow-y-auto overflow-x-hidden lg:h-full lg:w-[60%]">
+              <div className="space-y-5 p-4 sm:p-6 lg:p-7">
+                <div className="admin-modal-guide">
+                  <p className="mb-3 text-xs font-medium text-[var(--admin-modal-muted)]">
+                    Complete each section to build your product listing.
+                  </p>
+                  <ol aria-label="Form sections" className="grid grid-cols-3 gap-2">
+                    {["Details", "Media", "Variants"].map((section, index) => (
+                      <li key={section} className="flex min-w-0 items-center gap-2">
+                        <span className="admin-modal-guide-number flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--admin-modal-primary)] text-[11px] font-semibold text-white">
+                          0{index + 1}
+                        </span>
+                        <span className="truncate text-[11px] font-semibold text-[var(--admin-modal-text)]">
+                          {section}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
                 {/* Step 1: Basic Metadata */}
-                <div className="relative w-full bg-gradient-to-br from-[#0E0A07]/60 to-[#0E0A07]/30 p-5 sm:p-6 rounded-2xl border border-white/[0.05] backdrop-blur-sm">
-                  <div className="flex items-start gap-3 mb-5">
-                    <div className="w-8 h-8 rounded-xl bg-[#D4A97A]/10 border border-[#D4A97A]/20 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-black text-[#D4A97A]">01</span>
+                <section id="admin-product-details" aria-labelledby="admin-product-details-heading" data-step="01" className="admin-modal-step relative w-full rounded-xl border p-4 sm:p-5">
+                  <div className="mb-5 flex items-center gap-3 border-b border-[var(--admin-modal-border)] pb-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--admin-modal-primary)] text-white">
+                      <span className="admin-modal-step-number text-sm font-semibold">01</span>
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-sm font-bold text-white mb-0.5">Basic Information</h3>
-                      <p className="text-[11px] text-white/40">Core product details and specifications</p>
+                      <h3 id="admin-product-details-heading" className="mb-1 text-base font-semibold text-[var(--admin-modal-text)]">Product details</h3>
+                      <p className="text-xs leading-relaxed text-[var(--admin-modal-muted)]">Name, category, price, production time, and dimensions</p>
                     </div>
                   </div>
                   <BasicInfoSection
@@ -366,6 +381,7 @@ export default function FurnitureModalContainer({
                       description: state.description,
                       categoryId:  state.categoryId,
                       basePrice:   state.basePrice,
+                      productionDays: state.productionDays,
                       widthCm:     state.widthCm,
                       depthCm:     state.depthCm,
                       heightCm:    state.heightCm,
@@ -375,18 +391,20 @@ export default function FurnitureModalContainer({
                     categories={categories}
                     detectedDimensions={detectedModelSize}
                     isAnalyzing={isAnalyzing}
+                    productionDaysError={errors.productionDays}
+                    embedded
                   />
-                </div>
+                </section>
 
                 {/* Step 2: Digital Asset Engine */}
-                <div className="relative w-full bg-gradient-to-br from-[#0E0A07]/60 to-[#0E0A07]/30 p-5 sm:p-6 rounded-2xl border border-white/[0.05] backdrop-blur-sm">
-                  <div className="flex items-start gap-3 mb-5">
-                    <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-black text-white/60">02</span>
+                <section id="admin-product-media" aria-labelledby="admin-product-media-heading" data-step="02" className="admin-modal-step relative w-full rounded-xl border p-4 sm:p-5">
+                  <div className="mb-5 flex items-center gap-3 border-b border-[var(--admin-modal-border)] pb-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--admin-modal-primary)]/20 bg-[#E5EDE7] text-[var(--admin-modal-primary)]">
+                      <span className="text-sm font-black">02</span>
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-sm font-bold text-white mb-0.5">Digital Assets</h3>
-                      <p className="text-[11px] text-white/40">3D models and product images</p>
+                      <h3 id="admin-product-media-heading" className="mb-1 text-base font-semibold text-[var(--admin-modal-text)]">Product media</h3>
+                      <p className="text-xs leading-relaxed text-[var(--admin-modal-muted)]">Upload a 3D model and product images</p>
                     </div>
                   </div>
                   <AssetsSection
@@ -400,18 +418,19 @@ export default function FurnitureModalContainer({
                     setPrimaryImage={setPrimaryImage}
                     isAnalyzing={isAnalyzing}
                     validationReport={state.validationReport}
+                    embedded
                   />
-                </div>
+                </section>
 
                 {/* Step 3: Global Variables & Materials */}
-                <div className="relative w-full bg-gradient-to-br from-[#0E0A07]/60 to-[#0E0A07]/30 p-5 sm:p-6 rounded-2xl border border-white/[0.05] backdrop-blur-sm">
-                  <div className="flex items-start gap-3 mb-5">
-                    <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-black text-white/60">03</span>
+                <section id="admin-product-variants" aria-labelledby="admin-product-variants-heading" data-step="03" className="admin-modal-step relative w-full rounded-xl border p-4 sm:p-5">
+                  <div className="mb-5 flex items-center gap-3 border-b border-[var(--admin-modal-border)] pb-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--admin-modal-primary)]/20 bg-[#E5EDE7] text-[var(--admin-modal-primary)]">
+                      <span className="text-sm font-black">03</span>
                     </div>
                     <div className="flex-1">
-                      <h3 className="text-sm font-bold text-white mb-0.5">Product Variants</h3>
-                      <p className="text-[11px] text-white/40">Manage colors, materials, and pricing options</p>
+                      <h3 id="admin-product-variants-heading" className="mb-1 text-base font-semibold text-[var(--admin-modal-text)]">Product variants</h3>
+                      <p className="text-xs leading-relaxed text-[var(--admin-modal-muted)]">Colors, materials, and price adjustments</p>
                     </div>
                   </div>
                   <VariantsSection
@@ -423,8 +442,9 @@ export default function FurnitureModalContainer({
                     activeVariantId={activeVariantId}
                     handleVariantFile={handleVariantFile}
                     getKey={getKey}
+                    embedded
                   />
-                </div>
+                </section>
 
               </div>
             </div>
@@ -437,17 +457,17 @@ export default function FurnitureModalContainer({
             shrink-0 overflow-hidden transition-all duration-300 ease-out
             ${showErrors ? "max-h-48 opacity-100" : "max-h-0 opacity-0 pointer-events-none"}
           `}
-          style={{ borderTop: showErrors ? "1px solid rgba(239,68,68,0.3)" : undefined }}
+          style={{ borderTop: showErrors ? "1px solid #E5BDB5" : undefined }}
           aria-live="polite"
           aria-atomic="true"
         >
-          <div className="px-4 sm:px-6 py-3.5 bg-red-950/40 backdrop-blur-md flex items-start gap-3">
-            <span className="mt-0.5 shrink-0 w-5 h-5 rounded-full bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 text-[10px] font-bold select-none">
+          <div                     className="flex items-start gap-3 bg-[#F7E8E4] px-4 py-3.5 sm:px-6">
+            <span className="mt-0.5 shrink-0 w-5 h-5 rounded-full bg-[#F0D8D2] border border-[#D99D91] flex items-center justify-center text-[#8E3329] text-[10px] font-bold select-none">
               !
             </span>
 
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-red-400 mb-1.5">
+              <p className="mb-1.5 text-xs font-semibold text-[#8E3329]">
                 {errorMessages.length === 1
                   ? "Please resolve the issue below before submitting:"
                   : `Please resolve the ${errorMessages.length} issues below before saving:`}
@@ -456,9 +476,9 @@ export default function FurnitureModalContainer({
                 {errorMessages.map((msg, i) => (
                   <li
                     key={i}
-                    className="text-[11px] text-red-200/70 leading-relaxed flex items-start gap-2"
+                    className="flex items-start gap-2 text-xs leading-relaxed text-[#73352E]"
                   >
-                    <span className="mt-1.5 w-1 h-1 rounded-full bg-red-400/50 shrink-0" />
+                    <span className="mt-1.5 w-1 h-1 rounded-full bg-[#A63E32] shrink-0" />
                     {msg}
                   </li>
                 ))}
@@ -468,7 +488,7 @@ export default function FurnitureModalContainer({
             <button
               type="button"
               onClick={() => setSubmitAttempted(false)}
-              className="shrink-0 p-1.5 text-red-400/50 hover:text-red-400 transition-colors"
+              className="shrink-0 p-1.5 text-[#A63E32] hover:text-[#73352E] transition-colors"
               aria-label="Dismiss errors"
             >
               <X size={14} />
@@ -477,11 +497,8 @@ export default function FurnitureModalContainer({
         </div>
 
         {/* ── FOOTER ── */}
-        <div
-          className="shrink-0 flex flex-col-reverse gap-3 px-4 py-4 sm:flex-row sm:justify-between sm:items-center sm:px-6 sm:py-4 bg-[#0E0A07]"
-          style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
-        >
-          <div className="flex items-center gap-2 text-[11px] text-white/30">
+        <div className="admin-modal-footer flex shrink-0 flex-col-reverse gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+          <div className="hidden items-center gap-2 text-xs text-[var(--admin-modal-muted)] sm:flex">
             {mode === "edit" ? (
               <>
                 <RotateCcw size={12} />
@@ -499,7 +516,7 @@ export default function FurnitureModalContainer({
             <button
               type="button"
               onClick={handleClose}
-              className="flex-1 sm:flex-none px-5 h-10 rounded-xl text-[10px] font-bold uppercase tracking-[0.12em] transition-all duration-200 border border-white/10 bg-white/[0.02] text-white/50 hover:bg-white/[0.05] hover:text-white/80 active:scale-[0.98]"
+              className="min-h-11 flex-1 rounded-xl border border-[var(--admin-modal-border)] bg-[var(--admin-modal-surface)] px-5 text-sm font-medium text-[var(--admin-modal-muted)] transition-colors duration-150 hover:bg-[var(--admin-modal-subpanel)] hover:text-[var(--admin-modal-text)] sm:flex-none"
             >
               Cancel
             </button>
@@ -508,7 +525,7 @@ export default function FurnitureModalContainer({
               type="button"
               onClick={onSubmitClick}
               disabled={submitting || isAnalyzing}
-              className="flex-1 sm:flex-none px-6 h-10 rounded-xl text-[10px] font-bold uppercase tracking-[0.12em] transition-all duration-200 bg-[#D4A97A] text-[#1C1209] hover:bg-[#E5BA8B] active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none shadow-[0_4px_20px_rgba(212,169,122,0.15)] hover:shadow-[0_4px_24px_rgba(212,169,122,0.25)]"
+              className="min-h-11 flex-1 rounded-xl bg-[var(--admin-modal-primary)] px-6 text-sm font-medium text-white shadow-sm transition-colors duration-150 hover:bg-[var(--admin-modal-primary-hover)] disabled:pointer-events-none disabled:opacity-50 sm:flex-none"
             >
               {isAnalyzing
                 ? "Running Asset Inspections…"

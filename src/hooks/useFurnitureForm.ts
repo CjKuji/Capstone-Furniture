@@ -40,6 +40,7 @@ export type FormState = {
   /** Resolved category slug/name used by category dimension validation. */
   categorySlug: string;
   basePrice: number | null;
+  productionDays: number | null;
 
   modelFile?: File;
 
@@ -68,6 +69,7 @@ export type FormErrors = {
    */
   assets?: string;
   basePrice?: string;
+  productionDays?: string;
   dimensions?: string;
   general?: string;
 };
@@ -85,6 +87,7 @@ function buildInitial(
       categoryId:   item.category_id ?? "",
       categorySlug: "",
       basePrice:    item.base_price  ?? null,
+      productionDays: item.production_days ?? null,
       modelFile:    undefined,
 
       images: (item.images ?? []).map((img) => ({
@@ -124,6 +127,7 @@ function buildInitial(
     categoryId:   "",
     categorySlug: "",
     basePrice:    null,
+    productionDays: null,
     modelFile:    undefined,
     images:       [],
     variants:     [],
@@ -377,6 +381,7 @@ export function useFurnitureForm({ mode, item, isOpen }: Params) {
      Rules:
        - name is required
        - categoryId is required
+       - production time is a positive whole number of days
        - at least one (non-deleted) image is required
        - 3D model file is OPTIONAL
        - all three dimensions are required
@@ -392,6 +397,15 @@ export function useFurnitureForm({ mode, item, isOpen }: Params) {
 
     if (!form.categoryId) {
       newErrors.categoryId = "Category is required";
+    }
+
+    if (
+      form.productionDays == null ||
+      !Number.isInteger(form.productionDays) ||
+      form.productionDays < 1 ||
+      form.productionDays > 2147483647
+    ) {
+      newErrors.productionDays = "Production time must be a whole number between 1 and 2,147,483,647 days";
     }
 
     // Images are required; the 3D model is optional.
@@ -458,7 +472,8 @@ export function useFurnitureForm({ mode, item, isOpen }: Params) {
       form.widthCm   == null ||
       form.depthCm   == null ||
       form.heightCm  == null ||
-      form.basePrice == null
+      form.basePrice == null ||
+      form.productionDays == null
     ) {
       return null;
     }
@@ -470,6 +485,7 @@ export function useFurnitureForm({ mode, item, isOpen }: Params) {
       description: form.description || undefined,
       categoryId:  form.categoryId  || undefined,
       basePrice:   form.basePrice,
+      productionDays: form.productionDays,
 
       // Model file is optional — may be undefined
       modelFile: form.cleanedModelFile ?? form.modelFile ?? undefined,

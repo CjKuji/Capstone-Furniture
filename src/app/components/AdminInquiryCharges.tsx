@@ -54,20 +54,17 @@ export default function InquiryChargesModal({
   const [formError, setFormError] = useState<string | null>(null);
   const initializedRef = useRef(false);
 
-  // FIXED: Separated workflow stage check from customer selection column check
+  const normalizedWorkflowStatus = inquiryStatus?.toLowerCase().trim() || "";
+  const normalizedChargeStatus = chargeStatus?.toLowerCase().trim() || "";
+
   const isReadOnly = useMemo(() => {
     if (readOnly) return true;
-    
-    const normalizedWorkflow = inquiryStatus?.toLowerCase().trim() || "";
-    const normalizedCharge = chargeStatus?.toLowerCase().trim() || "";
 
-    // If the customer already accepted the quote breakdown, freeze edits
-    if (normalizedCharge === "accepted") return true;
-    
-    // Edits are only permitted during early negotiation states
-    const allowedEditableStatuses = ["under_review", "pending", "rejected", "none", "requested"];
-    return !allowedEditableStatuses.includes(normalizedWorkflow);
-  }, [inquiryStatus, chargeStatus, readOnly]);
+    if (normalizedWorkflowStatus !== "under_review") return true;
+    if (normalizedChargeStatus === "accepted") return true;
+
+    return !["", "none", "pending", "rejected", "draft"].includes(normalizedChargeStatus);
+  }, [normalizedWorkflowStatus, normalizedChargeStatus, readOnly]);
 
   const isBusy = isLoading || isSaving || isReadOnly;
 
@@ -206,7 +203,7 @@ export default function InquiryChargesModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="bg-[#140F0A] border border-white/10 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]">
+      <div className="admin-inquiry-charges bg-[#140F0A] border border-white/10 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85vh]">
         
         {/* MODAL HEADER */}
         <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between bg-white/[0.01]">
@@ -222,7 +219,13 @@ export default function InquiryChargesModal({
         {isReadOnly && (
           <div className="mx-6 mt-4 p-3 bg-emerald-950/20 border border-emerald-500/20 rounded-xl flex items-center gap-2.5 text-emerald-400 text-xs">
             <Lock className="w-3.5 h-3.5 shrink-0" />
-            <span>This ledger is locked because adjustments can only be modified during custom planning phases.</span>
+            <span>
+              {normalizedChargeStatus === "accepted"
+                ? "This quote is locked because the customer has approved it."
+                : normalizedWorkflowStatus !== "under_review"
+                  ? "Charges can only be added or edited after the inquiry is accepted."
+                  : "This ledger is view-only."}
+            </span>
           </div>
         )}
 

@@ -3,6 +3,7 @@
 import { useMemo, useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Order, OrderStatus } from "@/types/order";
+import { CalendarDays, ChevronDown, MessageSquare, ShoppingBag } from "lucide-react";
 
 // Components & Modals
 import ChatModal from "@/app/components/chat/ChatModal";
@@ -10,6 +11,7 @@ import UserChargesModal from "@/app/components/UserChargesModal";
 import PayModal from "@/app/components/PayModal";
 import CancelOrderModal from "@/app/components/CancelOrderModal";
 import OrderFullDetailModal from "@/app/components/OrderFullDetailModal";
+import { PURCHASE_JOURNEY_STEPS } from "@/app/components/PurchaseJourney";
 
 // Hooks
 import { useOrderCharges } from "@/hooks/useOrderCharges";
@@ -19,53 +21,136 @@ import { useCancelOrder } from "@/hooks/useCancelOrder";
 // Libs
 import { getOrderStatusUI } from "@/lib/orderUserStatusUI";
 import { calculatePaymentBreakdown } from "@/utils/paymentCalculator";
+import { formatEstimatedHandoff } from "@/utils/estimatedHandoff";
 
-const getOrderMessage = (order: Order): string => {
-  if (!order) return "Processing manifest details...";
-  
+const getCustomerOrderStatusLabel = (order: Order, hasCharges: boolean): string => {
+  if (order.order_status === "cancelled") return "Cancelled";
+  if (order.cancel_status === "requested") return "Cancellation under review";
+  if (order.cancel_status === "rejected") return "Cancellation declined";
+  if (order.order_status === "requested") return "Under review";
+  if (order.order_status === "accepted" || order.order_status === "awaiting_payment") {
+    if (order.charge_status === "pending") return hasCharges ? "Quote to review" : "Price being confirmed";
+    if (order.charge_status === "rejected") return "Charges declined";
+    if (order.charge_status !== "accepted") return "Price being confirmed";
+    if (order.payment_status === "rejected") return "Payment issue";
+    if (order.payment_status === "refunded") return "Refunded";
+    if (order.payment_status === "pending_verification") return "Checking payment";
+    if (!order.payment_status || order.payment_status === "unpaid") return "Payment needed";
+    if (order.payment_status === "partially_paid") return "Deposit received";
+    if (order.payment_status === "fully_paid") return "Paid in full";
+    return "Payment confirmed";
+  }
+  if (order.payment_status === "rejected") return "Payment issue";
+  if (order.payment_status === "refunded") return "Refunded";
+  if (order.payment_status === "pending_verification") return "Checking payment";
+  if (order.order_status === "payment_verification") return "Checking payment";
+  if (order.order_status === "in_production") return "Being made";
+  if (order.order_status === "ready_for_pickup") return "Ready for pickup";
+  if (order.order_status === "ready_for_shipment") return "Ready to ship";
+  if (order.order_status === "shipped" || order.order_status === "in_transit") return "On the way";
+  if (order.order_status === "completed") return "Completed";
+  if (order.order_status === "cancelled") return "Cancelled";
+  return getOrderStatusUI(order.order_status).label;
+};
+
+const getCustomerOrderStatusColor = (label: string): string => {
+  if (["Charges declined", "Payment issue", "Cancelled", "Cancellation declined"].includes(label)) {
+    return "border-[var(--danger)]/25 bg-[var(--danger-tint)] text-[var(--danger)]";
+  }
+  if (
+    [
+      "Quote to review",
+      "Payment needed",
+      "Checking payment",
+      "Price being confirmed",
+      "Cancellation under review",
+    ].includes(label)
+  ) {
+    return "border-[var(--warning)]/25 bg-[var(--warning-tint)] text-[var(--warning)]";
+  }
+  if (
+    ["Completed", "Ready for pickup", "Ready to ship", "On the way", "Paid in full", "Deposit received"].includes(
+      label
+    )
+  ) {
+    return "border-[var(--success)]/25 bg-[var(--success-tint)] text-[var(--success)]";
+  }
+  return "border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)]";
+};
+
+const getOrderNextStep = (order: Order, hasCharges: boolean): string => {
   const { order_status, payment_status, cancel_status, charge_status } = order;
 
-  if (order_status === "cancelled") return "This order has been cancelled.";
-  if (cancel_status === "requested") return "Your cancellation request is currently under review.";
-  if (cancel_status === "rejected") return "Your cancellation request was reviewed and declined.";
-  if (order_status === "requested") return "Your order request is awaiting admin review.";
+  if (order_status === "cancelled") return "No further action is needed for this cancelled order.";
+  if (cancel_status === "requested") return "Wait for the workshop to review your cancellation request.";
+  if (cancel_status === "rejected") return "Your order is still active. Contact the workshop if you still need help.";
+  if (payment_status === "refunded") return "Contact the workshop to confirm what happens next.";
 
-  if (order_status === "accepted") {
-    if (charge_status === "pending") {
-      return "Order recognized. Waiting for administrative pricing confirmation and custom quote updates.";
-    }
-    if (payment_status === "unpaid") {
-      return "Pricing confirmed. Awaiting initial deposit or full payment to enter production queue.";
-    }
-    if (payment_status === "partially_paid" || payment_status === "fully_paid") {
-      return "Payment verified. Your order is safely queued for production.";
-    }
+  if (order_status === "requested") {
+    return "The workshop is reviewing your order. Check back for the confirmed price and any charges to review.";
+  }
+
+  if (
+    (order_status === "accepted" || order_status === "awaiting_payment") &&
+    charge_status === "pending" &&
+    hasCharges
+  ) {
+    return "Open Review quote to check the proposed charges. Accept them to confirm the price, or reject them to ask the workshop about revisions. Rejecting charges does not cancel the order.";
+  }
+
+  if ((order_status === "accepted" || order_status === "awaiting_payment") && charge_status === "rejected") {
+    return "You declined the proposed charges. Use Chat to discuss changes or wait for the workshop to send revised pricing. The order remains active; production has not started.";
+  }
+
+  if (
+    (order_status === "accepted" || order_status === "awaiting_payment") &&
+    charge_status !== "accepted"
+  ) {
+    return "The workshop is still confirming your price. Wait for an update before making a payment.";
+  }
+
+  if (payment_status === "rejected") return "Retry payment using the payment button, or contact the workshop if you need help.";
+  if (payment_status === "pending_verification") {
+    return "Your payment is being checked. Wait for confirmation before paying again or moving the order forward.";
+  }
+
+  if (charge_status === "accepted" && (!payment_status || payment_status === "unpaid")) {
+    return "Your price is confirmed. Pay the deposit using the payment button to move the order into production.";
+  }
+
+  if (order_status === "awaiting_payment" || order_status === "accepted") {
+    return "Your payment is confirmed. The workshop will update the order when production begins.";
+  }
+
+  if (order_status === "payment_verification") {
+    return "Your payment is being checked. Wait for confirmation before production begins.";
   }
 
   if (order_status === "in_production") {
-    return "Your custom furniture pieces are currently being crafted in production.";
+    return order.delivery_method === "pickup"
+      ? "The workshop will update you when your furniture is ready for pickup."
+      : "The workshop will update you when your furniture is ready to ship.";
   }
 
-  if (["ready_for_pickup", "ready_for_shipment"].includes(order_status)) {
+  if (order_status === "ready_for_pickup" || order_status === "ready_for_shipment") {
     if (payment_status !== "fully_paid") {
       return order_status === "ready_for_pickup"
-        ? "Ready for pickup. Remaining balance and full payment required before release."
-        : "Ready for shipment. Remaining balance and full payment required before dispatch.";
+        ? "Pay the remaining balance, then contact the workshop to arrange pickup."
+        : "Pay the remaining balance before the workshop dispatches your order.";
     }
     return order_status === "ready_for_pickup"
-      ? "Your furniture is ready for full release and pickup."
-      : "Your furniture is ready for full release and shipment dispatch.";
+      ? "Contact the workshop to arrange pickup."
+      : "Watch for the workshop's delivery update.";
   }
 
   if (order_status === "shipped" || order_status === "in_transit") {
-    return "Your custom furniture delivery is currently on its way.";
+    return payment_status !== "fully_paid"
+      ? "Follow delivery updates and pay the remaining balance before confirming completion."
+      : "Follow the delivery updates. The workshop will mark the order complete after handoff.";
   }
 
-  if (order_status === "completed") {
-    return "Order completed. Thank you for choosing us!";
-  }
-
-  return "Your order is being processed.";
+  if (order_status === "completed") return "No further action is needed. Your order is complete.";
+  return "The workshop is reviewing your order. Check back for an update.";
 };
 
 type Props = {
@@ -80,11 +165,16 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
     propConversation?.customer_unread_count ?? 0
   );
 
-  const visibleUnreadCount = propConversation?.customer_unread_count ?? liveUnreadCount;
+  const visibleUnreadCount = liveUnreadCount;
+  const { charges = [], refetch: refetchCharges } = useOrderCharges(order.id);
 
   useEffect(() => {
     setOrder(propOrder);
   }, [propOrder]);
+
+  useEffect(() => {
+    setLiveUnreadCount(propConversation?.customer_unread_count ?? 0);
+  }, [propConversation?.id, propConversation?.customer_unread_count]);
 
   /* ── REALTIME SUBSCRIPTION: ORDERS ── */
   useEffect(() => {
@@ -102,6 +192,8 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
         },
         (payload) => {
           setOrder((prev) => ({ ...prev, ...(payload.new as Partial<Order>) }));
+          // Finalized quotes update the order row after the charge rows are committed.
+          void refetchCharges();
         }
       )
       .subscribe();
@@ -109,7 +201,7 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [order.id]);
+  }, [order.id, refetchCharges]);
 
   /* ── REALTIME SUBSCRIPTION: UNREAD CHAT COUNTER ── */
   useEffect(() => {
@@ -148,8 +240,6 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
   const [openCancel, setOpenCancel] = useState(false);
 
   /* ── DATA HOOKS ── */
-  const { charges = [] } = useOrderCharges(order.id);
-  
   const { data: payments, isLoading: paymentsLoading, refetch: refetchPayments } = usePaymentsQuery(order.id, {
     type: "order"
   });
@@ -199,6 +289,8 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
     const finalTotal =
       order.charge_status === "accepted"
         ? Number(order.final_total_price ?? baseTotal)
+        : order.charge_status === "rejected"
+          ? baseTotal
         : baseTotal + chargesTotal;
 
     const extractedPaid = payments && typeof payments === "object" && "totalPaid" in payments
@@ -227,12 +319,37 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
       canPay:
         order.charge_status === "accepted" &&
         order.order_status !== "cancelled" &&
-        order.payment_status !== "fully_paid",
-      payButtonLabel: balanceExists ? "Pay Remaining Balance" : "Pay Deposit / Now",
+        order.payment_status !== "fully_paid" &&
+        order.payment_status !== "pending_verification" &&
+        order.payment_status !== "refunded" &&
+        financialData.breakdown.remaining > 0 &&
+        !paymentsLoading,
+      payButtonLabel:
+        order.payment_status === "rejected"
+          ? "Retry Payment"
+          : balanceExists
+            ? "Pay Remaining Balance"
+            : "Pay Deposit / Now",
     };
-  }, [order, financialData.totalPaid]);
+  }, [order, financialData.breakdown.remaining, financialData.totalPaid, paymentsLoading]);
 
-  const statusUI = getOrderStatusUI(order.order_status);
+  const orderStatusLabel = getCustomerOrderStatusLabel(order, charges.length > 0);
+  const isBalanceDueBeforeHandoff =
+    canPay &&
+    ["ready_for_pickup", "ready_for_shipment", "shipped", "in_transit"].includes(order.order_status);
+  const orderStatusColor = isBalanceDueBeforeHandoff
+    ? "border-[var(--warning)]/25 bg-[var(--warning-tint)] text-[var(--warning)]"
+    : getCustomerOrderStatusColor(orderStatusLabel);
+  const chargeStatusLabel =
+    order.charge_status === "accepted"
+      ? "Approved"
+      : order.charge_status === "rejected"
+        ? "Changes requested"
+        : order.charge_status === "pending"
+          ? charges.length > 0
+            ? "Awaiting review"
+            : "Pricing in progress"
+          : "Not sent";
 
   const handleConfirmCancel = async (reason: string) => {
     if (!order.id) return;
@@ -254,75 +371,159 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
 
   if (!order.id) return null;
 
+  const firstItemName = order.order_items?.[0]?.furniture_snapshot?.name ?? "Furniture order";
+  const estimatedHandoff = formatEstimatedHandoff(order);
+
   return (
     <>
-      <div className="relative flex flex-col w-full h-full rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-[0_8px_28px_rgba(59,40,27,0.10)] transition-all duration-300 hover:border-[var(--accent)]">
-        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent flex-shrink-0" />
-
-        {/* Header Container */}
-        <div className="px-5 pt-4 pb-2 flex-shrink-0">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-[9px] font-bold tracking-[0.18em] text-[var(--text-muted)] uppercase mb-0.5">
-                Order Reference
-              </p>
-              <h2 className="text-[15px] font-bold text-[var(--text)] tracking-wide truncate">
-                {order.order_reference_code || "Pending"}
-              </h2>
-              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
-                Ordered on {new Date(order.created_at).toLocaleDateString()}
-              </p>
-            </div>
-            
-            <div className="flex flex-col items-end gap-2 shrink-0">
-              <div className="flex items-center gap-1.5 shrink-0 self-start mt-0.5">
-                {visibleUnreadCount > 0 && (
-                  <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--danger-tint)] border border-[var(--danger)]/25 text-[var(--danger)] text-[9px] font-bold tracking-wide uppercase animate-pulse">
-                    {visibleUnreadCount} MSG
-                  </span>
-                )}
+      <details className="group/order w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_3px_14px_rgba(59,40,27,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[0_10px_26px_rgba(59,40,27,0.12)]">
+        <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:px-6 sm:py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] sm:grid-cols-[minmax(0,1.7fr)_minmax(120px,1fr)_minmax(110px,0.8fr)_16px]">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--primary)]">
+                <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+                Furniture order
+              </span>
+              {visibleUnreadCount > 0 && (
                 <span
-                  className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.12em] border border-[var(--border)] ${statusUI?.color}`}
+                  key={visibleUnreadCount}
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  aria-label={`${visibleUnreadCount} unread admin message${visibleUnreadCount === 1 ? "" : "s"}`}
+                  className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--primary)] animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none"
                 >
-                  {statusUI?.label || "Processing"}
+                  {visibleUnreadCount === 1 ? "New reply" : "New replies"} · {visibleUnreadCount}
                 </span>
-              </div>
+              )}
+            </div>
+            <p className="mt-2 truncate text-base font-semibold leading-snug text-[var(--text)]">
+              {order.order_reference_code || "Pending order"}
+            </p>
+            <p className="mt-1 truncate text-sm text-[var(--text-muted)]">
+              {firstItemName} · {financialData.totalPieces} item{financialData.totalPieces === 1 ? "" : "s"}
+            </p>
+            {estimatedHandoff && (
+              <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[var(--primary)]">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{estimatedHandoff}</span>
+              </p>
+            )}
+            <p className="mt-1 truncate text-xs text-[var(--text-muted)] sm:hidden">
+              {new Date(order.created_at).toLocaleDateString()}
+            </p>
+            {canPay && (
+              <p className="mt-1 truncate text-xs font-semibold text-[var(--warning)] sm:hidden">
+                {paymentsLoading ? "Payment due" : `Due ₱${financialData.breakdown.remaining.toLocaleString()}`}
+              </p>
+            )}
+          </div>
 
-              {canCancel && (
-                <button
-                  onClick={() => setOpenCancel(true)}
-                  disabled={isCancelling}
-                  className="text-[9px] font-bold uppercase text-[var(--danger)] tracking-wider transition-colors bg-[var(--danger-tint)] border border-[var(--danger)]/20 hover:border-[var(--danger)]/40 px-2 py-0.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          <div className="hidden min-w-0 sm:flex sm:flex-col sm:items-center sm:text-center">
+            <span className={`inline-flex rounded-full border px-3 py-1.5 text-[11px] font-semibold ${orderStatusColor}`}>
+              {orderStatusLabel}
+            </span>
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+              {new Date(order.created_at).toLocaleDateString()}
+            </p>
+          </div>
+
+          <div className="hidden min-w-0 sm:block">
+            {canPay ? (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">Balance due</p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--warning)]">
+                  {paymentsLoading ? "Updating…" : `₱${financialData.breakdown.remaining.toLocaleString()}`}
+                </p>
+              </>
+            ) : order.charge_status === "accepted" || order.final_total_price != null || order.quote_total_price != null ? (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                  {order.charge_status === "accepted" ? "Confirmed total" : "Quote estimate"}
+                </p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--text)]">
+                  ₱{financialData.finalTotal.toLocaleString()}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-xs font-medium text-[var(--text-muted)]">Price pending</p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 justify-self-end">
+            <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold sm:hidden group-open/order:hidden ${orderStatusColor}`}>
+              {orderStatusLabel}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-open/order:rotate-180" aria-hidden="true" />
+          </div>
+
+          <div className="col-span-full space-y-4 border-t border-[var(--border)] pt-4">
+            <ProgressBar status={order.order_status} />
+            <div className="space-y-2 text-sm leading-relaxed">
+              <p className="text-[var(--text)]">
+                <span className="mr-1.5 font-semibold text-[var(--primary)]">
+                  Status:
+                </span>
+                {orderStatusLabel}
+              </p>
+              <p className="text-[var(--text-muted)]">
+                <span className="mr-1.5 font-semibold text-[var(--primary)]">
+                  Next step:
+                </span>
+                {getOrderNextStep(order, charges.length > 0)}
+              </p>
+              {isBalanceDueBeforeHandoff && (
+                <div
+                  aria-live="polite"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--warning)]/25 bg-[var(--warning-tint)] px-4 py-3"
                 >
-                  {isCancelling ? "Processing..." : "Cancel Order"}
-                </button>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--warning)]">
+                      Balance due before{" "}
+                      {order.order_status === "ready_for_pickup"
+                        ? "pickup"
+                        : order.order_status === "ready_for_shipment"
+                          ? "dispatch"
+                          : "order completion"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      {order.order_status === "ready_for_pickup"
+                        ? "Pay before pickup."
+                        : order.order_status === "ready_for_shipment"
+                          ? "Pay before the order is dispatched."
+                          : "Pay before confirming order completion."}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-base font-semibold tabular-nums text-[var(--warning)]">
+                    ₱{financialData.breakdown.remaining.toLocaleString()}
+                  </span>
+                </div>
               )}
             </div>
           </div>
-        </div>
+        </summary>
 
-        {/* Progress Bar */}
-        <div className="px-5 mb-4 flex-shrink-0">
-          <ProgressBar status={order.order_status} />
-        </div>
+        <div className="border-t border-[var(--border)] p-3 sm:p-5">
+      <div className="relative flex w-full flex-col gap-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+        <div className="absolute inset-x-0 top-0 h-px bg-[var(--border)]" />
 
-        {/* Item Specs Brief */}
-        <div className="px-5 mb-2.5 flex-shrink-0">
-          <div className="flex items-center gap-2 bg-[var(--surface-alt)] border border-[var(--border)] rounded-xl px-3 py-1.5">
-            <span className="text-[11px] font-bold text-[var(--primary)] bg-[var(--surface)] px-1.5 py-0.5 rounded-md">
-              x{financialData.totalPieces}
-            </span>
-            <span className="text-[11.5px] font-semibold text-[var(--text)] tracking-wide">
-              Furniture Design Specification
-            </span>
+        {canCancel && (
+          <div className="flex justify-end">
+            <button
+              onClick={() => setOpenCancel(true)}
+              disabled={isCancelling}
+              className="rounded-lg border border-[var(--danger)]/20 bg-[var(--danger-tint)] px-3 py-2 text-xs font-semibold text-[var(--danger)] transition-colors hover:border-[var(--danger)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              {isCancelling ? "Processing..." : "Cancel Order"}
+            </button>
           </div>
-        </div>
+        )}
 
         {/* Financial Badges Metric Layout */}
-        <div className="mx-5 mb-2.5 flex-shrink-0">
-          <div className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-t-xl border-t border-x border-[var(--border)] bg-[var(--surface-alt)]">
+        <div className="flex-shrink-0">
+          <div className="grid grid-cols-3 divide-x divide-[var(--border)] overflow-hidden rounded-t-xl border border-[var(--border)] bg-[var(--surface-alt)]">
             <FinStat
-              label="Total"
+              label={order.charge_status === "accepted" ? "Confirmed" : "Estimate"}
               value={`₱${financialData.finalTotal.toLocaleString()}`}
               color="text-[var(--primary)]"
             />
@@ -341,7 +542,7 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
               }
             />
           </div>
-          <div className="flex items-center justify-between border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 rounded-b-xl text-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border border-t-0 border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs">
             <span className="text-[var(--text-muted)]">
               Base:{" "}
               <span className="text-[var(--text)]">
@@ -353,50 +554,38 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
                 financialData.chargesTotal >= 0 ? "text-[var(--warning)]" : "text-[var(--success)]"
               }`}
             >
-              {financialData.chargesTotal >= 0 ? "+" : ""} Adjustments: ₱
+              {order.charge_status === "rejected"
+                ? "Declined charges: "
+                : order.charge_status === "pending"
+                  ? "Proposed charges: "
+                  : "Adjustments: "}
+              {financialData.chargesTotal >= 0 ? "+" : ""}₱
               {financialData.chargesTotal.toLocaleString()}
             </span>
           </div>
         </div>
 
-        {/* Workflow Message Bubble */}
-        <div className="mx-5 mb-2.5 flex-shrink-0">
-          <div className="flex items-start gap-2.5 rounded-xl bg-[var(--surface-alt)] border border-[var(--border)] px-3.5 py-2 min-h-[50px]">
-            <div
-              className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 bg-[var(--accent)] ${
-                ["requested", "accepted", "in_production"].includes(order.order_status)
-                  ? "animate-pulse shadow-[0_0_8px_var(--accent)]"
-                  : ""
-              }`}
-            />
-            <p className="text-[11px] leading-relaxed text-[var(--text)] italic">
-              {getOrderMessage(order)}
-            </p>
-          </div>
-        </div>
-
-        <div className="mx-5 mb-3.5 space-y-1.5 flex-1">
+        <div className="flex-1 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4">
           <InfoRow label="Customer" value={order.customer_name || "-"} />
           <InfoRow
-            label={order.delivery_method === "pickup" ? "Pickup Track" : "Shipping Track"}
+            label={order.delivery_method === "pickup" ? "Pick up location" : "Shipping destination"}
             value={
               (order.delivery_method === "pickup"
                 ? order.pickup_location
                 : order.delivery_address) || "-"
             }
-            truncate
           />
         </div>
 
         {/* Actions Footer */}
-        <div className="mt-auto border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 flex flex-col gap-3 flex-shrink-0">
-          <div className="flex items-center justify-between border-b border-[var(--border)] pb-2 h-7">
+        <div className="mt-auto flex flex-shrink-0 flex-col gap-3 border-t border-[var(--border)] bg-[var(--surface)] pt-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
             <div className="flex flex-col gap-0.5">
-              <span className="text-[9px] font-bold uppercase text-[var(--text-muted)] tracking-widest">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">
                 Adjustments ({charges.length})
               </span>
               <span
-                className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border self-start ${
+                className={`self-start rounded-md border px-2 py-1 text-[10px] font-semibold ${
                   order.charge_status === "accepted"
                     ? "text-[var(--success)] bg-[var(--success-tint)] border-[var(--success)]/25"
                     : order.charge_status === "rejected"
@@ -404,73 +593,104 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
                     : "text-[var(--warning)] bg-[var(--warning-tint)] border-[var(--warning)]/25"
                 }`}
               >
-                {order.charge_status || "Pending"}
+                {chargeStatusLabel}
               </span>
             </div>
             <button
               onClick={() => setOpenCharges(true)}
-              className="text-[10px] font-bold uppercase text-[var(--primary)] hover:text-[var(--primary-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+              className="rounded text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              Statement →
+              {order.charge_status === "pending" && charges.length > 0
+                ? "Review quote →"
+                : order.charge_status === "rejected"
+                  ? "View declined quote →"
+                  : "View payment details →"}
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 h-9 shrink-0">
+          <div className="grid shrink-0 grid-cols-2 gap-2.5">
             <button
               onClick={() => setOpenDetail(true)}
-              className="h-full rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] text-[10px] font-bold uppercase text-[var(--text)] hover:bg-[var(--surface)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-3 text-xs font-semibold text-[var(--text)] transition-all hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              Details
+              View design
             </button>
             <button
               onClick={handleOpenChat}
-              className="relative h-full rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[10px] font-bold uppercase text-[var(--primary-foreground)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              aria-label={visibleUnreadCount > 0
+                ? `View ${visibleUnreadCount} unread admin message${visibleUnreadCount === 1 ? "" : "s"}`
+                : order.charge_status === "rejected"
+                  ? "Discuss declined quote with workshop"
+                  : "Message workshop"}
+              className={`flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-foreground)] transition-all hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                visibleUnreadCount > 0 ? "border-2 border-[var(--accent)] shadow-md" : ""
+              }`}
             >
-              Chat
-              {visibleUnreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[8px] font-black text-white animate-pulse">
-                  {visibleUnreadCount}
-                </span>
-              )}
+              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {visibleUnreadCount > 0
+                  ? "View admin reply"
+                  : order.charge_status === "rejected"
+                    ? "Discuss quote"
+                    : "Message workshop"}
+              </span>
             </button>
           </div>
 
-          <div className="h-9 shrink-0">
-            {paymentsLoading ? (
+          <div className="shrink-0 border-t border-[var(--border)] pt-3">
+            {order.charge_status === "pending" && charges.length > 0 ? (
+              <button
+                onClick={() => setOpenCharges(true)}
+                className="h-11 w-full rounded-xl bg-[var(--warning)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition-all hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                Review quote
+              </button>
+            ) : paymentsLoading ? (
               <button
                 disabled
-                className="h-full w-full rounded-xl bg-[var(--surface-alt)] border border-[var(--border)] text-[10px] font-bold uppercase text-[var(--text-muted)]"
+                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 text-sm font-semibold text-[var(--text-muted)]"
               >
-                Checking Financial Ledger...
+                Loading payment details...
               </button>
             ) : canPay ? (
               <button
                 onClick={() => setOpenPay(true)}
-                className="h-full w-full rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[10px] font-bold uppercase text-[var(--primary-foreground)] shadow-md transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className="h-11 w-full rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition-all hover:bg-[var(--primary-hover)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
                 {payButtonLabel}
               </button>
             ) : (
               <button
                 disabled
-                className="h-full w-full rounded-xl bg-[var(--surface-alt)] border border-[var(--border)] text-[10px] font-bold uppercase text-[var(--text-muted)] select-none cursor-not-allowed"
+                className="h-11 w-full cursor-not-allowed select-none rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 text-sm font-semibold text-[var(--text-muted)]"
               >
                 {order.order_status === "cancelled" 
                   ? "Order Cancelled" 
-                  : order.payment_status === "fully_paid" 
-                  ? "Paid In Full" 
-                  : "Awaiting Pricing Quote Confirmation"}
+                  : order.payment_status === "fully_paid"
+                    ? "Paid In Full"
+                    : order.payment_status === "refunded"
+                      ? "Refund Processed — Contact Workshop"
+                    : order.payment_status === "pending_verification"
+                      ? "Checking payment"
+                      : order.charge_status === "rejected"
+                        ? "Waiting for revised quote"
+                        : order.charge_status === "pending" && charges.length > 0
+                          ? "Review quote above"
+                          : "Waiting for price confirmation"}
               </button>
             )}
           </div>
         </div>
       </div>
+        </div>
+      </details>
 
       {/* Modals Mounting */}
       <OrderFullDetailModal
         open={openDetail}
         onClose={() => setOpenDetail(false)}
         order={order}
+        customerTheme
       />
       {openChat && (
         <ChatModal
@@ -496,6 +716,7 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
           onClose={() => setOpenPay(false)}
           order={order}
           totalAmount={financialData.finalTotal}
+          customerTheme
         />
       )}
       {openCancel && (
@@ -513,57 +734,84 @@ export default function OrderCard({ order: propOrder, userId, conversation: prop
 
 /* ── COMPONENT HELPERS ── */
 function ProgressBar({ status }: { status: OrderStatus }) {
-  const stages: OrderStatus[] = [
-    "requested",
-    "accepted",
-    "in_production",
-    "ready_for_shipment",
-    "completed",
-  ];
-  
-  const current = status === "ready_for_pickup" ? "ready_for_shipment" : status;
-  const idx = stages.indexOf(current);
+  const statusToStep: Record<OrderStatus, number> = {
+    requested: 2,
+    accepted: 2,
+    awaiting_payment: 2,
+    payment_verification: 2,
+    in_production: 3,
+    ready_for_pickup: 4,
+    ready_for_shipment: 4,
+    shipped: 5,
+    in_transit: 5,
+    completed: 5,
+    cancelled: -1,
+  };
+  const idx = statusToStep[status];
 
   return (
-    <div className="flex items-center justify-between w-full px-1 pt-2">
-      {stages.map((stage, i) => (
-        <div key={stage} className="flex items-center flex-1 last:flex-none">
+    <div
+      role="group"
+      aria-label={
+        status === "cancelled"
+          ? "Order cancelled"
+          : `Order progress: ${PURCHASE_JOURNEY_STEPS[idx].progressLabel}`
+      }
+      className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-1 py-1"
+    >
+      {status === "cancelled" ? (
+        <p className="py-2 text-center text-[10px] font-bold uppercase tracking-wider text-[var(--danger)]">
+          Order cancelled
+        </p>
+      ) : (
+        <>
           <div
-            className={`h-1.5 w-1.5 rounded-full transition-all duration-500 ${
-              i <= idx ? "bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" : "bg-[var(--border)]"
-            }`}
-          />
-          {i < stages.length - 1 && (
-            <div
-              className={`h-[1px] flex-1 mx-1 ${
-                i < idx ? "bg-[var(--accent)]/50" : "bg-[var(--border)]"
-              }`}
-            />
-          )}
-        </div>
-      ))}
+            className="flex items-center justify-between w-full px-2 pt-1"
+          >
+            {PURCHASE_JOURNEY_STEPS.map((stage, i) => (
+              <div key={stage.key} className="flex items-center flex-1 last:flex-none">
+                <div className={`h-2 w-2 rounded-full transition-all duration-300 ${i <= idx ? "bg-[var(--primary)]" : "bg-[var(--border)]"}`} />
+                {i < PURCHASE_JOURNEY_STEPS.length - 1 && (
+                  <div className={`mx-1 h-px flex-1 ${i < idx ? "bg-[var(--primary)]/60" : "bg-[var(--border)]"}`} />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex w-full items-center justify-between px-0.5 text-[9px] font-semibold tracking-tight text-[var(--text-muted)]">
+            {PURCHASE_JOURNEY_STEPS.map((stage, i) => (
+              <span
+                key={stage.key}
+                aria-current={i === idx ? "step" : undefined}
+                className={`min-w-0 flex-1 whitespace-nowrap text-center ${i <= idx ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
+              >
+                {stage.progressLabel}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 function FinStat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div className="flex flex-col items-center py-2">
-      <p className="text-[8px] font-bold uppercase text-[var(--text-muted)] mb-0.5 tracking-tighter">
+    <div className="flex min-w-0 flex-col items-center px-1 py-2">
+      <p className="mb-1 w-full truncate text-center text-[10px] font-medium text-[var(--text-muted)]">
         {label}
       </p>
-      <p className={`text-[12px] font-bold tabular-nums ${color}`}>{value}</p>
+      <p className={`max-w-full truncate text-sm font-semibold tabular-nums ${color}`}>{value}</p>
     </div>
   );
 }
 
-function InfoRow({ label, value, truncate }: { label: string; value: string; truncate?: boolean }) {
+function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <span className="text-[9px] font-bold uppercase text-[var(--text-muted)] tracking-widest">
+    <div className="flex items-start justify-between gap-3">
+      <span className="shrink-0 text-xs font-medium text-[var(--text-muted)]">
         {label}
       </span>
-      <span className={`text-[11px] font-medium text-[var(--text)] ${truncate ? "truncate max-w-[180px]" : ""}`}>
+      <span className="min-w-0 max-w-[70%] break-words text-right text-sm font-medium leading-relaxed text-[var(--text)]">
         {value}
       </span>
     </div>

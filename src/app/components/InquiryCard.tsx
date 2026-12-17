@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { 
-  MessageSquare, 
-  Layers, 
+import {
+  MessageSquare,
   Truck,
   MapPin,
   Package,
-  FileText
+  FileText,
+  ChevronDown,
 } from "lucide-react";
 
 // Components & Modals
@@ -20,6 +20,11 @@ import PayModal from "@/app/components/PayModal";
 import { usePaymentsQuery } from "@/hooks/useFetchPayments"; 
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { InquiryData, InquiryItem } from "@/hooks/useUserInquiry";
+import {
+  getInquiryFinalTotal,
+  inquiryHasPaymentDue,
+  inquiryNeedsQuoteReview,
+} from "@/utils/inquiryCustomerWorkflow";
 
 type HydratedInquiryType = InquiryData & {
   final_total_price?: number | null;
@@ -41,59 +46,205 @@ type InquiryCardProps = {
     customer_unread_count: number;
   } | null;
   userId: string;
+  autoOpen?: boolean;
 };
 
-/* ── SIMPLIFIED & HIGHLY SCANNABLE CORE MESSAGES ── */
-const getInquiryMessage = (inquiry: HydratedInquiryType): string => {
-  if (!inquiry) return "Processing blueprint...";
+const getInquiryNextStep = (
+  inquiry: HydratedInquiryType,
+  options: { canPay: boolean; hasQuoteToReview: boolean; isAwaitingQuote: boolean },
+): string => {
   const { status, charge_status, cancel_status, payment_status } = inquiry;
+  const { canPay, hasQuoteToReview, isAwaitingQuote } = options;
 
-  if (status === "cancelled") return "Inquiry cancelled.";
-  if (cancel_status === "requested") return "Cancellation request under review.";
-  if (cancel_status === "rejected") return "Cancellation request declined.";
-  if (status === "requested") return "Awaiting administrative review.";
+  if (status === "cancelled") return "No further action is needed for this cancelled inquiry.";
+  if (cancel_status === "requested") return "Wait for the workshop to review your cancellation request.";
+  if (cancel_status === "rejected") return "Your inquiry is still active. Contact the workshop if you still need help.";
 
-  if (status === "under_review") {
-    if (!charge_status || charge_status === "none") return "Preparing your custom design quote.";
-    if (charge_status === "pending") return "Quote ready. Please review details below.";
-    if (charge_status === "accepted") {
-      if (!payment_status || payment_status === "unpaid") return "Quote approved. Awaiting deposit.";
-      return "Payment verified. Queued for production.";
-    }
+  if (charge_status === "rejected") {
+    return "You declined the proposed charges. Use Discuss quote to talk through changes or wait for revised pricing. The inquiry remains active, but production cannot start until a price is approved and the deposit is paid.";
   }
 
-  if (status === "in_production") return "Active on workshop production floor.";
-
-  if (["ready_for_pickup", "ready_for_shipment"].includes(status)) {
-    if (payment_status !== "fully_paid") {
-      return status === "ready_for_pickup"
-        ? "Ready for pickup. Balance due for release."
-        : "Ready for shipment. Balance due for dispatch.";
-    }
-    return status === "ready_for_pickup" ? "Ready for release and pickup." : "Ready for shipping dispatch.";
+  if (hasQuoteToReview) {
+    return "Open Review quote & charges to check the proposed price. Accept to confirm it and continue to payment, or reject it to ask the workshop about revisions.";
   }
 
-  if (status === "in_transit") return "Your order is currently en route.";
-  if (status === "completed") return "Order completed. Thank you!";
+  if (payment_status === "pending_verification") {
+    return "Your payment is being checked. Wait for confirmation before paying again or moving the inquiry forward.";
+  }
 
-  return "Processing specifications.";
+  if (
+    charge_status === "accepted" &&
+    ["under_review", "awaiting_payment", "verifying_payment"].includes(status)
+  ) {
+    if (payment_status === "pending_verification") {
+      return "Your quote is accepted and payment is being checked. Wait for confirmation; production starts after payment is verified.";
+    }
+    if (payment_status === "rejected") {
+      return "Your quote is accepted, but the payment was not verified. Retry payment or contact the workshop if you need help.";
+    }
+    if (canPay || payment_status === "unpaid") {
+      return "Your quote is accepted and the price is confirmed. Pay the deposit using the payment button to begin production.";
+    }
+    return "Your quote is accepted and payment is confirmed. Wait for the workshop to update the inquiry when production begins.";
+  }
+
+  if (status === "requested") {
+    return "The workshop is reviewing your request. Check back for questions or a quote.";
+  }
+  if (status === "under_review" && isAwaitingQuote) {
+    return "The workshop is reviewing your specifications and preparing a quote. Check your inquiry messages for questions or updates.";
+  }
+  if (status === "awaiting_payment" && canPay) {
+    return "Your quote is approved. Pay the deposit using the payment button to begin production.";
+  }
+  if (status === "verifying_payment") {
+    return "Your payment is being checked. Wait for confirmation before production begins.";
+  }
+  if (status === "in_production") {
+    return inquiry.delivery_method === "pickup"
+      ? "The workshop will update you when your furniture is ready for pickup."
+      : "The workshop will update you when your furniture is ready to ship.";
+  }
+  if (status === "ready_for_pickup" || status === "ready_for_shipment") {
+    return payment_status !== "fully_paid"
+      ? "Your furniture is ready. Pay the remaining balance, then arrange pickup or delivery with the workshop."
+      : status === "ready_for_pickup"
+        ? "Contact the workshop to arrange pickup."
+        : "Watch for the workshop's delivery update.";
+  }
+  if (status === "in_transit") {
+    return canPay
+      ? "Follow delivery updates and pay the remaining balance before confirming completion."
+      : "Follow the delivery updates. The workshop will mark the inquiry complete after handoff.";
+  }
+  if (status === "completed") return "No further action is needed. Your inquiry is complete.";
+
+  return "The workshop is reviewing your inquiry. Check back for an update.";
 };
 
-const formatInquiryStatusUI = (status: string) => {
+const formatInquiryStatusUI = (status: string, chargeStatus: string, paymentStatus: string) => {
   const statusMap: Record<string, { label: string; color: string }> = {
-    requested: { label: "Requested", color: "text-sky-400 border-sky-500/20 bg-sky-500/10" },
-    under_review: { label: "Reviewing", color: "text-amber-400 border-amber-500/20 bg-amber-500/10" },
-    in_production: { label: "Production", color: "text-amber-500 border-amber-500/20 bg-amber-500/10" },
-    ready_for_pickup: { label: "Ready", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" },
-    ready_for_shipment: { label: "Ready", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" },
-    in_transit: { label: "In Transit", color: "text-indigo-400 border-indigo-500/20 bg-indigo-500/10" },
-    completed: { label: "Completed", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" },
-    cancelled: { label: "Cancelled", color: "text-rose-400 border-rose-500/20 bg-rose-500/10" },
+    requested: { label: "Waiting for review", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-alt)]" },
+    under_review: { label: "In review", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" },
+    quote_ready: { label: "Quote ready", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" },
+    awaiting_payment: { label: "Payment needed", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" },
+    verifying_payment: { label: "Checking payment", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-alt)]" },
+    in_production: { label: "Being made", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-caramel)]" },
+    ready_for_pickup: { label: "Ready", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" },
+    ready_for_shipment: { label: "Ready", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" },
+    in_transit: { label: "In Transit", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-alt)]" },
+    completed: { label: "Completed", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" },
+    cancelled: { label: "Cancelled", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" },
   };
-  return statusMap[status] || { label: status, color: "text-amber-500 border-amber-600/20 bg-amber-600/5" };
+  if (status === "cancelled") return statusMap.cancelled;
+  if (chargeStatus === "rejected") {
+    return { label: "Charges declined", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+  }
+  if (chargeStatus === "pending" && (status === "under_review" || status === "quote_ready")) {
+    return statusMap.quote_ready;
+  }
+  if (chargeStatus === "accepted" && ["under_review", "quote_ready", "awaiting_payment", "verifying_payment"].includes(status)) {
+    if (paymentStatus === "pending_verification") return statusMap.verifying_payment;
+    if (paymentStatus === "rejected") {
+      return { label: "Payment issue", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+    }
+    if (paymentStatus === "unpaid") return statusMap.awaiting_payment;
+    if (paymentStatus === "partially_paid") {
+      return { label: "Deposit received", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
+    }
+    if (paymentStatus === "fully_paid") {
+      return { label: "Paid in full", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
+    }
+  }
+  if (paymentStatus === "rejected") {
+    return { label: "Payment issue", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+  }
+  if (paymentStatus === "pending_verification") return statusMap.verifying_payment;
+  if (status === "ready_for_pickup") return { label: "Ready for pickup", color: statusMap.ready_for_pickup.color };
+  if (status === "ready_for_shipment") return { label: "Ready to ship", color: statusMap.ready_for_shipment.color };
+  return statusMap[status] || { label: status, color: "text-[var(--text-muted)] border-[var(--border)] bg-[var(--surface-alt)]" };
 };
 
-export default function InquiryCard({ inquiry, conversation, userId }: InquiryCardProps) {
+type InquiryTracking = {
+  stage: string;
+  step: number;
+  owner: string;
+  message: string;
+  closed?: boolean;
+};
+
+const getInquiryTracking = (
+  inquiry: HydratedInquiryType,
+  isPaymentDue: boolean,
+  isAwaitingQuote: boolean,
+): InquiryTracking => {
+  if (inquiry.status === "cancelled") {
+    return { stage: "Cancelled", step: 0, owner: "Done", message: "This inquiry was cancelled.", closed: true };
+  }
+  if (inquiry.status === "requested") {
+    return { stage: "Request", step: 1, owner: "Workshop", message: "The workshop is reviewing your inquiry." };
+  }
+  if (inquiry.status === "under_review") {
+    if (inquiry.charge_status === "pending") {
+      return { stage: "Quote", step: 2, owner: "Action needed", message: "Review and approve the quote to continue." };
+    }
+    if (inquiry.charge_status === "rejected") {
+      return { stage: "Quote", step: 2, owner: "Workshop", message: "Contact the workshop to discuss quote changes." };
+    }
+    if (inquiry.charge_status === "accepted") {
+      if (inquiry.payment_status === "pending_verification") {
+        return { stage: "Payment", step: 3, owner: "Workshop", message: "The workshop is verifying your payment." };
+      }
+      if (inquiry.payment_status === "rejected") {
+        return { stage: "Payment", step: 3, owner: "Action needed", message: "Your payment was not verified. Retry payment to continue." };
+      }
+      if (isPaymentDue && inquiry.payment_status === "unpaid") {
+        return { stage: "Payment", step: 3, owner: "Action needed", message: "Your quote is approved. Pay the deposit to start making your furniture." };
+      }
+      return { stage: "Payment", step: 3, owner: "Workshop", message: "Your payment is confirmed. The workshop will start making your furniture soon." };
+    }
+    if (isAwaitingQuote) {
+      return { stage: "Quote", step: 2, owner: "Workshop", message: "The workshop is preparing your quote." };
+    }
+  }
+  if (inquiry.status === "quote_ready") {
+    return { stage: "Quote", step: 2, owner: "Action needed", message: "Review and approve the quote to continue." };
+  }
+  if (inquiry.status === "awaiting_payment") {
+    if (inquiry.payment_status === "pending_verification") {
+      return { stage: "Payment", step: 3, owner: "Workshop", message: "The workshop is verifying your payment." };
+    }
+    if (inquiry.payment_status === "rejected") {
+      return { stage: "Payment", step: 3, owner: "Action needed", message: "Your payment was not verified. Retry payment to continue." };
+    }
+    return isPaymentDue && inquiry.payment_status === "unpaid"
+      ? { stage: "Payment", step: 3, owner: "Action needed", message: "Pay the deposit to start making your furniture." }
+      : { stage: "Payment", step: 3, owner: "Workshop", message: "Your payment is confirmed. The workshop will start making your furniture soon." };
+  }
+  if (inquiry.status === "verifying_payment") {
+    return { stage: "Payment", step: 3, owner: "Workshop", message: "The workshop is checking your payment." };
+  }
+  if (inquiry.status === "in_production") {
+    return { stage: "Making", step: 4, owner: "Workshop", message: "Your furniture is being made." };
+  }
+  if (["ready_for_pickup", "ready_for_shipment"].includes(inquiry.status)) {
+    if (isPaymentDue) {
+      return { stage: "Delivery", step: 5, owner: "Action needed", message: "Your furniture is ready. Pay the balance before pickup or delivery." };
+    }
+    return { stage: "Delivery", step: 5, owner: "Workshop", message: inquiry.status === "ready_for_pickup" ? "Your furniture is ready for pickup." : "Your furniture is ready to ship." };
+  }
+  if (inquiry.status === "in_transit") {
+    return isPaymentDue
+      ? { stage: "Delivery", step: 5, owner: "Action needed", message: "Your furniture is on its way. Pay the remaining balance before completion." }
+      : { stage: "Delivery", step: 5, owner: "Delivery update", message: "Your furniture is on its way." };
+  }
+  if (inquiry.status === "completed") {
+    return { stage: "Completed", step: 6, owner: "Done", message: "Your inquiry is complete." };
+  }
+  return { stage: "Review", step: 1, owner: "Workshop", message: "The workshop is reviewing your inquiry." };
+};
+
+export default function InquiryCard({ inquiry, conversation, userId, autoOpen = false }: InquiryCardProps) {
   const [modals, setModals] = useState({ chat: false, detail: false, charges: false, pay: false });
 
   const { data: paymentSummary, isLoading: paymentsLoading, isFetching: paymentsFetching } = usePaymentsQuery(inquiry.id);
@@ -115,19 +266,33 @@ export default function InquiryCard({ inquiry, conversation, userId }: InquiryCa
 
   const financialData = useMemo(() => {
     const totalPieces = itemsArray.reduce((sum, i) => sum + Number(i?.quantity ?? 0), 0);
+    const finalTotal = getInquiryFinalTotal(inquiry);
     const chargesTotal = charges.reduce((total, c) => 
       c?.is_additive ? total + Number(c?.amount ?? 0) : total - Number(c?.amount ?? 0), 0
     );
-    const finalTotal = inquiry.final_total_price !== null && inquiry.final_total_price !== undefined
-      ? Number(inquiry.final_total_price)
-      : chargesTotal;
 
     const totalPaid = Number(paymentSummary?.totalPaid ?? 0);
     const remaining = Math.max(finalTotal - totalPaid, 0);
-    const isAwaitingQuote = charges.length === 0 && (inquiry.final_total_price === null || inquiry.final_total_price === undefined);
+    const isAwaitingQuote = inquiry.charge_status === "rejected" ||
+      (charges.length === 0 && (inquiry.final_total_price === null || inquiry.final_total_price === undefined));
 
     let currentPaymentStatus = "unpaid";
-    if (totalPaid > 0) {
+    if (
+      inquiry.status === "verifying_payment" ||
+      paymentSummary?.latestPayment?.status === "pending"
+    ) {
+      currentPaymentStatus = "pending_verification";
+    } else if (
+      paymentSummary?.latestPayment?.status === "failed" &&
+      remaining > 0
+    ) {
+      currentPaymentStatus = "rejected";
+    } else if (
+      paymentSummary?.latestPayment?.status === "cancelled" &&
+      remaining > 0
+    ) {
+      currentPaymentStatus = "rejected";
+    } else if (totalPaid > 0) {
       currentPaymentStatus = remaining <= 0 ? "fully_paid" : "partially_paid";
     }
 
@@ -138,204 +303,366 @@ export default function InquiryCard({ inquiry, conversation, userId }: InquiryCa
 
   const { canPay, payButtonLabel } = useMemo(() => {
     return {
-      canPay: inquiry.charge_status === "accepted" && financialData.remaining > 0 && financialData.finalTotal > 0 && inquiry.status !== "cancelled" && !financialData.isSynchronizing,
-      payButtonLabel: financialData.totalPaid > 0 ? "Pay Balance" : "Pay Secure Deposit",
+      canPay:
+        inquiryHasPaymentDue(inquiry, financialData.finalTotal, financialData.totalPaid) &&
+        !financialData.isSynchronizing &&
+        financialData.currentPaymentStatus !== "pending_verification" &&
+        financialData.currentPaymentStatus !== "refunded",
+      payButtonLabel:
+        financialData.currentPaymentStatus === "rejected"
+          ? "Retry Payment"
+          : financialData.totalPaid > 0
+            ? "Pay Remaining Balance"
+            : "Pay Deposit",
     };
   }, [inquiry, financialData]);
 
-  const statusUI = formatInquiryStatusUI(inquiry.status);
+  const statusUI = formatInquiryStatusUI(
+    inquiry.status,
+    inquiry.charge_status,
+    financialData.currentPaymentStatus
+  );
+  const tracking = getInquiryTracking(
+    { ...inquiry, payment_status: financialData.currentPaymentStatus },
+    inquiryHasPaymentDue(inquiry, financialData.finalTotal, financialData.totalPaid) &&
+      financialData.currentPaymentStatus !== "pending_verification",
+    financialData.isAwaitingQuote,
+  );
+  const needsQuoteReview = inquiryNeedsQuoteReview(inquiry);
+  const isBalanceDueBeforeHandoff =
+    canPay &&
+    ["ready_for_pickup", "ready_for_shipment", "in_transit"].includes(inquiry.status);
+  const statusColor = isBalanceDueBeforeHandoff && financialData.currentPaymentStatus !== "rejected"
+    ? "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]"
+    : statusUI.color;
 
   const logisticsData = useMemo(() => {
     const method = inquiry.delivery_method?.toLowerCase() || "unassigned";
     const isPickup = method.includes("pickup");
-    const addressString = inquiry.shipping_address || inquiry.delivery_address || (inquiry as any).address;
+    const addressString = inquiry.shipping_address || inquiry.delivery_address;
     
     return {
       isPickup,
       label: isPickup ? "Pickup" : method === "unassigned" ? "Unassigned" : "Shipping",
-      address: isPickup ? "Workshop Floor Hub Base" : addressString || "No address configured"
+      address: isPickup
+        ? inquiry.pickup_location || "Workshop pickup location"
+        : addressString || "No address configured"
     };
   }, [inquiry]);
 
   return (
     <>
-      <div className="relative flex flex-col w-full h-full rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-[0_8px_30px_rgba(59,40,27,0.12)] transition-all duration-200 hover:border-[var(--accent)] p-4 gap-3.5">
-        
-        {/* HEADER BLOCK */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#21180F] pb-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#A68056] uppercase font-mono">
-              <span>Ref</span>
-              <span className="text-white bg-[#21180F] px-1.5 py-0.5 rounded text-xs font-sans font-semibold">
-                #{inquiry.inquiry_reference_code || inquiry.id.slice(0, 8).toUpperCase()}
+      <details
+        id={`inquiry-${inquiry.id}`}
+        open={autoOpen}
+        className="group/inquiry w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_3px_14px_rgba(59,40,27,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[0_10px_26px_rgba(59,40,27,0.12)]"
+      >
+        <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:px-6 sm:py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] sm:grid-cols-[minmax(0,1.7fr)_minmax(120px,1fr)_minmax(110px,0.8fr)_16px]">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--warning)]/25 bg-[var(--warning-tint)] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--warning)]">
+                <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                Custom request
               </span>
-              <div className={`h-1.5 w-1.5 rounded-full shrink-0 bg-[#D4A97A] ${["requested", "under_review", "in_production"].includes(inquiry.status) ? "animate-pulse shadow-[0_0_6px_#D4A97A]" : ""}`} />
+              {liveUnreadCount > 0 && (
+                <span
+                  key={liveUnreadCount}
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  aria-label={`${liveUnreadCount} unread admin message${liveUnreadCount === 1 ? "" : "s"}`}
+                  className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--primary)] animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none"
+                >
+                  {liveUnreadCount === 1 ? "New reply" : "New replies"} · {liveUnreadCount}
+                </span>
+              )}
             </div>
-            <p className="text-[10px] text-white/30 truncate mt-1">
-              {new Date(inquiry.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} • {new Date(inquiry.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+            <p className="mt-2 truncate text-base font-semibold leading-snug text-[var(--text)]">
+              {inquiry.inquiry_reference_code || `INQ-${inquiry.id.slice(0, 8).toUpperCase()}`}
             </p>
-          </div>
-          
-          <div className="flex items-center gap-1.5 shrink-0 self-start mt-0.5">
-            {liveUnreadCount > 0 && (
-              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-400 text-[9px] font-bold tracking-wide uppercase animate-pulse">
-                {liveUnreadCount} MSG
-              </span>
+            <p className="mt-1 truncate text-sm text-[var(--text-muted)]">
+              {firstItem?.title || "Custom design inquiry"} · {financialData.totalPieces || 1} item{(financialData.totalPieces || 1) === 1 ? "" : "s"}
+            </p>
+            <p className="mt-1 truncate text-xs text-[var(--text-muted)] sm:hidden">
+              {new Date(inquiry.created_at).toLocaleDateString()}
+            </p>
+            {(canPay || needsQuoteReview) && (
+              <p className="mt-1 truncate text-xs font-semibold text-[var(--warning)] sm:hidden">
+                {needsQuoteReview
+                  ? "Review quote"
+                  : financialData.currentPaymentStatus === "rejected"
+                    ? `Retry · ₱${financialData.remaining.toLocaleString()}`
+                    : `Balance ₱${financialData.remaining.toLocaleString()}`}
+              </p>
             )}
-            <span className={`px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-widest border bg-black/20 ${statusUI.color}`}>
+          </div>
+          <div className="hidden min-w-0 sm:flex sm:flex-col sm:items-center sm:text-center">
+            <span className={`inline-flex rounded-full border px-3 py-1.5 text-[11px] font-semibold ${statusColor}`}>
               {statusUI.label}
             </span>
-          </div>
-        </div>
-
-        {/* PROGRESS LIFECYCLE LINE TRACKER */}
-        <ProgressBar status={inquiry.status} />
-
-        {/* CENTRALIZED DYNAMIC MESSAGE BOX */}
-        <div className="flex items-center justify-center text-center bg-white/[0.02] border border-[#21180F] rounded-lg px-3 py-2 min-h-[44px]">
-          <p className="text-[12px] text-white/80 font-medium leading-normal tracking-wide">
-            {getInquiryMessage({ ...inquiry, payment_status: financialData.currentPaymentStatus })}
-          </p>
-        </div>
-
-        {/* CORE SPECIFICATIONS SUB-GRID */}
-        <div className="flex flex-col gap-2 bg-white/[0.01] border border-[#21180F] p-2.5 rounded-lg text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <Layers className="w-3.5 h-3.5 text-[#D4A97A] shrink-0" />
-            <span className="text-white/40 text-[10px] uppercase tracking-wider font-medium w-12 shrink-0">Design:</span>
-            <span className="text-white/90 truncate min-w-0 flex-1 font-medium">
-              {firstItem?.title || "Custom Blueprint Spec"}
-            </span>
-            <span className="text-[9px] font-bold text-[#D4A97A] bg-[#D4A97A]/10 px-1 py-0.5 rounded shrink-0">
-              ×{financialData.totalPieces || 1}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 min-w-0 border-t border-[#1C140C] pt-2">
-            <FileText className="w-3.5 h-3.5 text-[#A68056] shrink-0" />
-            <span className="text-white/40 text-[10px] uppercase tracking-wider font-medium w-12 shrink-0">Specs:</span>
-            <span className="text-white/50 truncate min-w-0 flex-1" title={firstItem?.description || "No specifications attached."}>
-              {firstItem?.description || "No specifications attached."}
-            </span>
-          </div>
-        </div>
-
-        {/* LOGISTICS & TRACK DISTRIBUTION BLOCK */}
-        <div className="flex flex-col gap-1.5 bg-white/[0.01] border border-[#21180F] p-2.5 rounded-lg">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5 text-white/40">
-              {logisticsData.isPickup ? <Package className="w-3.5 h-3.5 text-emerald-400/80" /> : <Truck className="w-3.5 h-3.5 text-sky-400/80" />}
-              <span className="text-[10px] uppercase font-bold tracking-wider">Logistics:</span>
-            </div>
-            <span className="font-mono font-bold text-[10px] text-white/80 uppercase tracking-wide bg-white/5 px-1.5 py-0.2 rounded">
-              {logisticsData.label}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 text-white/60 text-xs pt-1 border-t border-[#1C140C]/50">
-            <MapPin className="w-3 h-3 text-[#A68056] shrink-0" />
-            <p className="truncate min-w-0 flex-1 text-white/50 text-[11px]" title={logisticsData.address}>
-              {logisticsData.address}
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+              {new Date(inquiry.created_at).toLocaleDateString()}
             </p>
           </div>
-        </div>
+          <div className="hidden min-w-0 sm:block">
+            {isBalanceDueBeforeHandoff ? (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--warning)]">
+                  Due before{" "}
+                  {inquiry.status === "ready_for_pickup"
+                    ? "pickup"
+                    : inquiry.status === "ready_for_shipment"
+                      ? "dispatch"
+                      : "completion"}
+                </p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--warning)]">
+                  {financialData.isSynchronizing ? "Updating…" : `₱${financialData.remaining.toLocaleString()}`}
+                </p>
+              </>
+            ) : canPay ? (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">Balance due</p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--warning)]">
+                  {financialData.isSynchronizing ? "Updating…" : `₱${financialData.remaining.toLocaleString()}`}
+                </p>
+              </>
+            ) : !financialData.isAwaitingQuote ? (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                  {inquiry.charge_status === "accepted" ? "Confirmed total" : "Quote estimate"}
+                </p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--text)]">
+                  ₱{financialData.finalTotal.toLocaleString()}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-xs font-medium text-[var(--text-muted)]">Quote pending</p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 justify-self-end">
+            <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold sm:hidden group-open/inquiry:hidden ${statusColor}`}>
+              {statusUI.label}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-open/inquiry:rotate-180" aria-hidden="true" />
+          </div>
 
-        {/* LEDGER PRICE GRID */}
-        <div className="border border-[#291E13] rounded-lg overflow-hidden bg-[#050402]">
-          <div className="grid grid-cols-3 divide-x divide-[#291E13]">
+          <div className="col-span-full space-y-4 border-t border-[var(--border)] pt-4">
+            <ProgressBar currentStep={tracking.step} closed={tracking.closed} />
+            <div className="space-y-2 text-sm leading-relaxed">
+              <p className="text-[var(--text)]">
+                <span className="mr-1.5 font-semibold text-[var(--primary)]">
+                  Status:
+                </span>
+                {statusUI.label}
+              </p>
+              <p className="text-[var(--text-muted)]">
+                <span className="mr-1.5 font-semibold text-[var(--primary)]">
+                  Next step:
+                </span>
+                {getInquiryNextStep(
+                  { ...inquiry, payment_status: financialData.currentPaymentStatus },
+                  {
+                    canPay,
+                    hasQuoteToReview: needsQuoteReview,
+                    isAwaitingQuote: financialData.isAwaitingQuote,
+                  },
+                )}
+              </p>
+              {isBalanceDueBeforeHandoff && (
+                <div
+                  aria-live="polite"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--warning)]/25 bg-[var(--warning-tint)] px-4 py-3"
+                >
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--warning)]">
+                      Balance due before{" "}
+                      {inquiry.status === "ready_for_pickup"
+                        ? "pickup"
+                        : inquiry.status === "ready_for_shipment"
+                          ? "dispatch"
+                          : "inquiry completion"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      {inquiry.status === "ready_for_pickup"
+                        ? "Pay before pickup."
+                        : inquiry.status === "ready_for_shipment"
+                          ? "Pay before your order is dispatched."
+                          : "Pay before confirming completion."}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-base font-semibold tabular-nums text-[var(--warning)]">
+                    ₱{financialData.remaining.toLocaleString()}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </summary>
+        <div className="border-t border-[var(--border)] p-3 sm:p-5">
+      <div className="relative flex w-full flex-col gap-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+        <div className="absolute inset-x-0 top-0 h-px bg-[var(--border)]" />
+
+        <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
             <FinStat
-              label="Total Cost"
+              label={inquiry.charge_status === "accepted" ? "Confirmed" : "Estimate"}
               value={financialData.isAwaitingQuote ? "—" : `₱${financialData.finalTotal.toLocaleString()}`}
-              color="text-[#E8C98A] text-xs font-bold"
+              color="text-[var(--primary)] text-xs font-bold"
             />
             <FinStat
               label="Paid"
               value={financialData.isSynchronizing ? "…" : `₱${financialData.totalPaid.toLocaleString()}`}
-              color="text-emerald-400 text-xs font-bold"
+              color="text-[var(--success)] text-xs font-bold"
             />
             <FinStat
               label="Balance"
               value={financialData.isSynchronizing ? "…" : financialData.isAwaitingQuote ? "—" : `₱${financialData.remaining.toLocaleString()}`}
-              color={financialData.remaining > 0 && !financialData.isAwaitingQuote ? "text-amber-500 font-bold" : "text-emerald-400"}
+              color={financialData.remaining > 0 && !financialData.isAwaitingQuote ? "text-[var(--warning)] font-bold" : "text-[var(--success)]"}
             />
           </div>
-          
-          <div className="flex items-center justify-between bg-[#0A0704] px-2.5 py-1.5 text-[10px] border-t border-[#291E13]">
-            <button 
-              type="button"
-              onClick={() => toggleModal("charges", true)}
-              className="text-white/40 hover:text-[#D4A97A] underline font-medium tracking-wide text-left"
-            >
-              Statement Accounts →
-            </button>
-            <span className="font-mono text-white/30 truncate max-w-[50%]">
-              {financialData.chargesTotal >= 0 ? "+" : ""}₱{financialData.chargesTotal.toLocaleString()} Adj
+
+          <div className="flex justify-end border-t border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2.5 text-xs">
+            <span className="max-w-full truncate text-[var(--text-muted)]">
+              {inquiry.charge_status === "rejected"
+                ? "Declined charges: "
+                : inquiry.charge_status === "pending"
+                  ? "Proposed charges: "
+                  : "Adjustments: "}
+              {financialData.chargesTotal >= 0 ? "+" : ""}₱{financialData.chargesTotal.toLocaleString()}
             </span>
           </div>
-        </div>
+        </section>
+
+        <section className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4">
+          <div className="flex min-w-0 items-start gap-2.5 text-sm">
+            <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+            <span className="w-24 shrink-0 text-xs font-semibold text-[var(--text-muted)]">Specifications</span>
+            <span className="min-w-0 flex-1 break-words leading-relaxed text-[var(--text)]" title={firstItem?.description || "No specifications attached."}>
+              {firstItem?.description || "No specifications attached."}
+            </span>
+          </div>
+
+          <div className="border-t border-[var(--border)] pt-3">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                {logisticsData.isPickup ? <Package className="h-3.5 w-3.5 text-[var(--success)]" /> : <Truck className="h-3.5 w-3.5 text-[var(--primary)]" />}
+                <span className="text-xs font-semibold">Delivery</span>
+              </div>
+              <span className="rounded-md bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--text)]">
+                {logisticsData.label}
+              </span>
+            </div>
+            <div className="mt-3 flex items-start gap-2 border-t border-[var(--border)] pt-3 text-sm text-[var(--text-muted)]">
+              <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[var(--primary)]" />
+              <p className="min-w-0 flex-1 break-words text-sm leading-relaxed text-[var(--text-muted)]" title={logisticsData.address}>
+                {logisticsData.address}
+              </p>
+            </div>
+          </div>
+        </section>
 
         {/* BOTTOM ACTION LAYOUT GRID */}
-        <div className="mt-auto pt-1 flex flex-col gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="mt-auto flex flex-col gap-3 border-t border-[var(--border)] pt-4">
+          <div className="flex justify-end border-b border-[var(--border)] pb-3">
+            <button
+              type="button"
+              onClick={() => toggleModal("charges", true)}
+              className="rounded text-xs font-semibold text-[var(--primary)] underline underline-offset-2 hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              View pricing →
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => toggleModal("detail", true)}
-              className="h-8 rounded-lg border border-[#291E13] bg-white/[0.02] text-[10px] font-bold uppercase tracking-wider text-white/70 hover:bg-white/[0.05] transition-all"
+              className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              Blueprint
+              View inquiry
             </button>
             <button
               type="button"
               onClick={() => toggleModal("chat", true)}
-              className="relative h-8 rounded-lg bg-[#C49A6C] hover:bg-[#D4A97A] text-[10px] font-black uppercase tracking-wider text-[#0E0A06] flex items-center justify-center gap-1.5 transition-all"
+              aria-label={liveUnreadCount > 0
+                ? `View ${liveUnreadCount} unread admin message${liveUnreadCount === 1 ? "" : "s"}`
+                : "Message workshop"}
+              className={`relative flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                liveUnreadCount > 0 ? "border-2 border-[var(--accent)] shadow-md" : ""
+              }`}
             >
-              <MessageSquare className="w-3.5 h-3.5 text-[#0E0A06]" />
-              <span>Discuss</span>
-              {liveUnreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[8px] font-black text-white border border-[#080604]">
-                  {liveUnreadCount}
-                </span>
-              )}
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>
+                {liveUnreadCount > 0
+                  ? "View admin reply"
+                  : inquiry.charge_status === "rejected"
+                    ? "Discuss quote"
+                    : "Message workshop"}
+              </span>
             </button>
           </div>
 
-          {/* ACTION BUTTON GATEWAY */}
-          <div className="w-full pt-2 border-t border-[#21180F] h-10 flex items-end">
-            {financialData.isSynchronizing ? (
+          <div className="flex w-full items-end border-t border-[var(--border)] pt-3">
+            {needsQuoteReview ? (
+              <button
+                type="button"
+                onClick={() => toggleModal("charges", true)}
+                className="h-11 w-full rounded-xl bg-[var(--warning)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                Review quote
+              </button>
+            ) : inquiry.charge_status === "rejected" ? (
+              <button
+                type="button"
+                onClick={() => toggleModal("chat", true)}
+                className="h-11 w-full rounded-xl border border-[var(--warning)]/25 bg-[var(--warning-tint)] px-4 text-sm font-semibold text-[var(--warning)] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                Discuss quote with workshop
+              </button>
+            ) : financialData.isSynchronizing ? (
               <button
                 disabled
-                className="w-full h-8 rounded-lg bg-white/[0.02] border border-[#21180F] text-[10px] font-black uppercase tracking-wider text-white/20 select-none cursor-not-allowed"
+                className="h-11 w-full cursor-not-allowed select-none rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 text-sm font-semibold text-[var(--text-muted)]"
               >
-                Syncing System Ledger...
+                Loading payment details...
               </button>
             ) : canPay ? (
               <button
                 type="button"
                 onClick={() => toggleModal("pay", true)}
-                className="w-full h-8 rounded-lg bg-gradient-to-r from-[#C49A6C] to-[#E8C98A] text-[10px] font-black uppercase tracking-wider text-[#0E0A06] shadow-lg hover:shadow-[#D4A97A]/20 transition-all active:scale-[0.99]"
+                className="h-11 w-full rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition hover:bg-[var(--primary-hover)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
                 {payButtonLabel}
               </button>
             ) : (
               <button
                 disabled
-                className="w-full h-8 rounded-lg bg-white/[0.02] border border-white/5 text-[10px] font-black uppercase tracking-wider text-white/20 select-none cursor-not-allowed"
+                className="h-11 w-full cursor-not-allowed select-none rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 text-sm font-semibold text-[var(--text-muted)]"
               >
-                {inquiry.status === "cancelled" 
-                  ? "Inquiry Cancelled" 
-                  : financialData.currentPaymentStatus === "fully_paid" 
-                  ? "Paid In Full" 
-                  : "Awaiting Quote Approval"}
+                {inquiry.status === "cancelled"
+                  ? "Inquiry Cancelled"
+                  : financialData.currentPaymentStatus === "fully_paid"
+                    ? "Paid In Full"
+                    : inquiry.charge_status === "rejected"
+                      ? "Waiting for revised quote"
+                      : financialData.currentPaymentStatus === "pending_verification"
+                        ? "Checking payment"
+                        : financialData.isAwaitingQuote
+                          ? "Waiting for quote"
+                          : "Waiting for quote approval"}
               </button>
             )}
           </div>
         </div>
       </div>
+        </div>
+      </details>
 
       {/* PORTAL MODALS SYSTEM */}
       {modals.detail && (
         <InquiryFullDetailModal
           open={modals.detail}
           onClose={() => toggleModal("detail", false)}
+          inquiry={inquiry}
           inquiry_items={itemsArray.map(item => ({
             ...item,
             updated_at: (item as any).updated_at || inquiry.created_at
@@ -378,41 +705,52 @@ export default function InquiryCard({ inquiry, conversation, userId }: InquiryCa
 }
 
 /* ── SCANNABLE PROGRESS TIMELINE TRACKER ── */
-function ProgressBar({ status }: { status: string }) {
+function ProgressBar({ currentStep, closed = false }: { currentStep: number; closed?: boolean }) {
   const steps = [
-    { key: "requested", label: "Request" },
-    { key: "under_review", label: "Review" },
-    { key: "in_production", label: "Build" },
-    { key: "ready", label: "Ready" },
+    { key: "review", label: "Review" },
+    { key: "quote", label: "Quote" },
+    { key: "payment", label: "Payment" },
+    { key: "making", label: "Making" },
+    { key: "delivery", label: "Delivery" },
     { key: "completed", label: "Done" }
   ];
-  
-  let current = status;
-  if (["ready_for_pickup", "ready_for_shipment", "in_transit"].includes(status)) {
-    current = status === "in_transit" ? "completed" : "ready";
-  }
-  
-  const idx = steps.findIndex(s => s.key === current);
+  const idx = Math.max(0, Math.min(steps.length - 1, currentStep - 1));
 
   return (
-    <div className="w-full px-1 py-1 bg-black/20 rounded-lg border border-[#21180F]">
-      <div className="flex items-center justify-between w-full px-2 pt-1">
-        {steps.map((step, i) => (
-          <div key={step.key} className="flex items-center flex-1 last:flex-none">
-            <div className={`h-2 w-2 rounded-full transition-all duration-300 ${i <= idx ? "bg-[#D4A97A] shadow-[0_0_6px_#D4A97A]" : "bg-white/10"}`} />
-            {i < steps.length - 1 && (
-              <div className={`h-[1px] flex-1 mx-1 ${i < idx ? "bg-[#D4A97A]/40" : "bg-white/5"}`} />
-            )}
+    <div
+      role="group"
+      aria-label={closed ? "Inquiry cancelled" : `Inquiry progress: ${steps[idx].label}`}
+      className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-1 py-1"
+    >
+      {closed ? (
+        <p className="py-2 text-center text-[10px] font-bold uppercase tracking-wider text-[var(--danger)]">
+          Inquiry cancelled
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center justify-between w-full px-2 pt-1">
+            {steps.map((step, i) => (
+              <div key={step.key} className="flex items-center flex-1 last:flex-none">
+                <div className={`h-2 w-2 rounded-full transition-all duration-300 ${i <= idx ? "bg-[var(--primary)]" : "bg-[var(--border)]"}`} />
+                {i < steps.length - 1 && (
+                  <div className={`mx-1 h-px flex-1 ${i < idx ? "bg-[var(--primary)]/60" : "bg-[var(--border)]"}`} />
+                )}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="flex justify-between items-center w-full px-0.5 mt-1 text-[8px] font-mono uppercase font-bold tracking-tight text-white/30">
-        {steps.map((step, i) => (
-          <span key={step.key} className={`w-10 text-center ${i <= idx ? "text-[#A68056]" : "text-white/20"}`}>
-            {step.label}
-          </span>
-        ))}
-      </div>
+          <div className="mt-2 flex w-full items-center justify-between px-0.5 text-[9px] font-semibold tracking-tight text-[var(--text-muted)]">
+            {steps.map((step, i) => (
+              <span
+                key={step.key}
+                aria-current={i === idx ? "step" : undefined}
+                className={`w-10 text-center ${i <= idx ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
+              >
+                {step.label}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -420,7 +758,7 @@ function ProgressBar({ status }: { status: string }) {
 function FinStat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
     <div className="flex flex-col items-center py-1.5 px-1 text-center justify-center min-w-0">
-      <p className="text-[8px] font-bold uppercase tracking-wider text-white/20 truncate w-full px-0.5 mb-0.5">{label}</p>
+      <p className="mb-1 w-full truncate px-0.5 text-[10px] font-medium text-[var(--text-muted)]">{label}</p>
       <p className={`font-mono tabular-nums truncate w-full px-0.5 ${color}`}>{value}</p>
     </div>
   );

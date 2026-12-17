@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "@/app/components/Navbar";
+import TutorialWidget from "@/app/components/TutorialWidget";
 
 interface CustomerThemeProps {
   children: ReactNode;
@@ -45,6 +46,7 @@ export default function CustomerTheme({ children }: CustomerThemeProps) {
     >
       {showCustomerNavbar && <Navbar />}
       {children}
+      {!isAdminRoute && <TutorialWidget />}
     </div>
   );
 }

@@ -84,13 +84,13 @@ export default function DeleteConfirmModal({
         backdrop-blur-md transition-all duration-200
         ${isOpen ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"}
       `}
-      style={{ backgroundColor: "rgba(4, 2, 1, 0.88)" }}
+      style={{ backgroundColor: "rgba(22, 31, 26, 0.72)" }}
       onClick={(e) => { if (e.target === e.currentTarget && !deleting) onCancel(); }}
     >
       <div
         className={`
           relative w-full max-w-sm
-          bg-[#0D0806] border border-white/[0.06] rounded-2xl
+          bg-[#FFFCF7] border border-[#D8CCBB] rounded-2xl
           shadow-[0_32px_80px_rgba(0,0,0,0.9)]
           overflow-hidden
           transition-all duration-300 ease-out
@@ -99,61 +99,60 @@ export default function DeleteConfirmModal({
         style={{ willChange: "transform, opacity" }}
       >
         {/* top accent line */}
-        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-red-500/60 to-transparent" />
+        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-red-600/70 to-transparent" />
 
         {/* body */}
         <div className="p-7 flex flex-col items-center text-center gap-5">
 
           {/* icon */}
           <div className="relative">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-red-500/8 border border-red-500/15">
-              <Trash2 className="w-7 h-7 text-red-400/80" />
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-[#F7E8E4] border border-[#E5BDB5]">
+              <Trash2 className="w-7 h-7 text-[#A63E32]" />
             </div>
             {/* warning pip */}
-            <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#0D0806] border border-white/[0.06] flex items-center justify-center">
-              <AlertTriangle className="w-3 h-3 text-amber-400/80" />
+            <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FFFCF7] border border-[#D8CCBB] flex items-center justify-center">
+              <AlertTriangle className="w-3 h-3 text-[#825400]" />
             </div>
           </div>
 
           {/* copy */}
           <div className="space-y-2">
-            <h2 className="text-base font-bold text-white tracking-tight">
+            <h2 className="text-base font-bold text-[#26352D] tracking-tight">
               Delete Furniture Item
             </h2>
 
             {itemName && (
-              <p className="text-[13px] text-white/50 leading-relaxed">
+              <p className="text-[13px] text-[#5E685F] leading-relaxed">
                 You are about to delete{" "}
-                <span className="text-white/80 font-semibold">"{itemName}"</span>.
+                <span className="text-[#26352D] font-semibold">"{itemName}"</span>.
               </p>
             )}
 
             {/* irreversible warning */}
-            <div className="mt-1 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/8 border border-red-500/15">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500/70 shrink-0" />
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-red-400/80">
+            <div className="mt-1 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F7E8E4] border border-[#E5BDB5]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#A63E32] shrink-0" />
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#A63E32]">
                 This action cannot be undone
               </p>
             </div>
 
-            <p className="text-[12px] text-white/30 leading-relaxed pt-1">
+            <p className="text-[12px] text-[#5E685F] leading-relaxed pt-1">
               All associated images, 3D model files, and variant data will be
               permanently removed and{" "}
-              <span className="text-white/50 font-medium">cannot be recovered</span>.
+              <span className="text-[#26352D] font-medium">cannot be recovered</span>.
             </p>
           </div>
         </div>
 
         {/* footer */}
         <div
-          className="flex items-center gap-3 px-6 py-4 bg-[#090604]"
-          style={{ borderTop: "1px solid rgba(255,255,255,0.04)" }}
+          className="flex items-center gap-3 border-t border-[#D8CCBB] bg-[#F5F0E7] px-6 py-4"
         >
           <button
             type="button"
             onClick={onCancel}
             disabled={deleting}
-            className="flex-1 h-10 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all duration-200 border border-white/[0.06] bg-white/[0.02] text-white/40 hover:bg-white/[0.05] hover:text-white/70 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none"
+            className="flex-1 h-10 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all duration-200 border border-[#D8CCBB] bg-[#FFFCF7] text-[#5E685F] hover:bg-[#E9E1D5] hover:text-[#26352D] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none"
           >
             Cancel
           </button>
@@ -162,7 +161,7 @@ export default function DeleteConfirmModal({
             type="button"
             onClick={handleConfirm}
             disabled={deleting}
-            className="flex-1 h-10 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all duration-200 bg-red-600/80 hover:bg-red-600 text-white active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none shadow-[0_4px_20px_rgba(239,68,68,0.15)] flex items-center justify-center gap-2"
+            className="flex-1 h-10 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all duration-200 bg-[#A63E32] hover:bg-[#8E3329] text-white active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none shadow-[0_4px_20px_rgba(166,62,50,0.2)] flex items-center justify-center gap-2"
           >
             {deleting ? (
               <>

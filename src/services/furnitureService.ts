@@ -59,10 +59,8 @@ function normalizeDimensionCm(value: number | null | undefined): number | null {
 /* =========================================================
    SUPABASE TYPE AUGMENTATION
    -------------------------------------------------------
-   Supabase codegen does not yet include `model_ar_status`
-   (requires re-running `supabase gen types` after migration).
-   We intersect the three generated variants locally so the
-   rest of this file compiles without touching supabase.ts.
+   Narrow the generated model_ar_status string to the
+   application's validated AR readiness values.
 ========================================================= */
 type FurnitureRow =
   Database["public"]["Tables"]["furniture"]["Row"] & {
@@ -215,6 +213,7 @@ export async function createFurniture(
       description:      payload.description  ?? null,
       category_id:      payload.categoryId   ?? null,
       base_price:       payload.basePrice     ?? 0,
+      production_days:  payload.productionDays,
       created_by:       userId,
 
       width_cm:         normalizeDimensionCm(dims?.widthCm),
@@ -305,6 +304,7 @@ export async function updateFurniture(
     name:         payload.name,
     description:  payload.description  ?? null,
     base_price:   payload.basePrice     ?? 0,
+    production_days: payload.productionDays,
 
     width_cm:     normalizeDimensionCm(dims?.widthCm),
     depth_cm:     normalizeDimensionCm(dims?.depthCm),

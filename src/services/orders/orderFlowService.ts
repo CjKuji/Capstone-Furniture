@@ -1,5 +1,34 @@
 import { supabase } from "@/lib/supabase";
 import type { OrderStatus } from "@/types/enums";
+import type { OrderRow } from "@/types/order";
+import type { Database } from "@/types/supabase";
+
+type HandoffEstimate = {
+  from: string;
+  to: string;
+};
+
+type OrderFlowUpdate = Database["public"]["Tables"]["orders"]["Update"] & {
+  estimated_handoff_from?: string | null;
+  estimated_handoff_to?: string | null;
+};
+
+function isValidDateOnly(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
 
 /**
  * =========================================================
@@ -9,7 +38,7 @@ import type { OrderStatus } from "@/types/enums";
 async function getOrder(orderId: string) {
   const { data, error } = await supabase
     .from("orders")
-    .select("id, order_status, delivery_method, payment_status")
+    .select("id, order_status, delivery_method, payment_status, charge_status")
     .eq("id", orderId)
     .single();
 
@@ -22,7 +51,7 @@ async function getOrder(orderId: string) {
 async function updateOrderStatus(
   orderId: string,
   status: OrderStatus,
-  additionalPayload: Record<string, any> = {}
+  additionalPayload: OrderFlowUpdate = {}
 ) {
   const { data, error } = await supabase
     .from("orders")
@@ -71,11 +100,24 @@ export async function acceptOrder(params: {
  * START PRODUCTION
  * =========================================================
  */
-export async function startProduction(orderId: string) {
+export async function startProduction(
+  orderId: string,
+  estimate: HandoffEstimate
+): Promise<OrderRow> {
+  if (!estimate || !isValidDateOnly(estimate.from) || !isValidDateOnly(estimate.to)) {
+    throw new Error("Enter valid start and end dates for the estimated handoff window");
+  }
+  if (estimate.to < estimate.from) {
+    throw new Error("The estimate end date must be on or after the start date");
+  }
+
   const order = await getOrder(orderId);
 
-  if (order.order_status !== "accepted") {
+  if (order.order_status !== "accepted" && order.order_status !== "awaiting_payment") {
     throw new Error("Order must be accepted before starting production");
+  }
+  if (order.charge_status !== "accepted") {
+    throw new Error("Pricing must be finalized and accepted before production");
   }
 
   if (
@@ -87,7 +129,13 @@ export async function startProduction(orderId: string) {
     );
   }
 
-  return updateOrderStatus(orderId, "in_production");
+  const updatedOrder = await updateOrderStatus(orderId, "in_production", {
+    production_started_at: new Date().toISOString(),
+    estimated_handoff_from: estimate.from,
+    estimated_handoff_to: estimate.to,
+  });
+
+  return updatedOrder as unknown as OrderRow;
 }
 
 /**
@@ -100,6 +148,9 @@ export async function markOrderReady(orderId: string) {
 
   if (order.order_status !== "in_production") {
     throw new Error("Order must be in production");
+  }
+  if (order.charge_status !== "accepted") {
+    throw new Error("Pricing must be accepted before marking the order ready");
   }
 
   if (order.delivery_method === "pickup") {
@@ -124,6 +175,12 @@ export async function dispatchOrder(orderId: string) {
   if (order.order_status !== "ready_for_shipment") {
     throw new Error("Order not ready for shipment");
   }
+  if (order.charge_status !== "accepted") {
+    throw new Error("Pricing must be accepted before dispatch");
+  }
+  if (order.payment_status !== "fully_paid") {
+    throw new Error("The order must be fully paid before dispatch");
+  }
 
   return updateOrderStatus(orderId, "shipped");
 }
@@ -135,6 +192,13 @@ export async function dispatchOrder(orderId: string) {
  */
 export async function completeOrder(orderId: string) {
   const order = await getOrder(orderId);
+
+  if (order.payment_status !== "fully_paid") {
+    throw new Error("The order must be fully paid before completion");
+  }
+  if (order.charge_status !== "accepted") {
+    throw new Error("Pricing must be accepted before completion");
+  }
 
   // PICKUP FLOW
   if (order.delivery_method === "pickup") {

@@ -16,7 +16,7 @@ import {
 import CustomerFurnitureCard from "@/app/components/CustomerCard";
 import Reveal from "@/app/components/Reveal";
 import PageTransition from "@/app/components/PageTransition";
-import TutorialWidget from "@/app/components/TutorialWidget";
+import PurchaseJourney from "@/app/components/PurchaseJourney";
 import { useFurniturePublicList } from "@/hooks/useFurniture";
 import type { FurniturePublicListItem } from "@/types/furniture-public";
 
@@ -34,13 +34,13 @@ export default function HomePage() {
         
         <section className="coffee-grain relative flex flex-col justify-center items-center px-4 sm:px-6 min-h-[calc(86dvh-4rem)] sm:min-h-[calc(86dvh-5rem)] overflow-hidden text-center bg-gradient-to-b from-[var(--surface-alt)] to-[var(--bg)]">
           {/* glow blobs */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
+          <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden>
             <div className="top-20 -left-40 absolute bg-[var(--primary)]/10 blur-[120px] rounded-full w-[400px] sm:w-[500px] h-[400px] sm:h-[500px]" />
             <div className="-right-40 bottom-20 absolute bg-[var(--accent)]/10 blur-[100px] rounded-full w-[300px] sm:w-[400px] h-[300px] sm:h-[400px]" />
           </div>
 
           {/* AI BADGE */}
-          <Reveal delay={0.05}>
+          <Reveal delay={0.05} className="relative z-10">
             <div className="inline-flex items-center gap-2 bg-[var(--surface-alt)] mb-5 sm:mb-6 px-3 sm:px-4 py-1.5 border border-[var(--border)] rounded-full font-medium text-[var(--primary)] text-[10px] sm:text-xs uppercase tracking-widest">
               <Cpu className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               AI-Powered Custom Furniture
@@ -48,24 +48,23 @@ export default function HomePage() {
           </Reveal>
 
           {/* HEADLINE */}
-          <Reveal delay={0.15}>
-            <h1 className="mx-auto max-w-4xl font-bold text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-[1.08] tracking-tight">
+          <Reveal delay={0.15} className="relative z-10">
+            <h1 className="relative z-10 mx-auto max-w-4xl font-bold text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-[1.08] tracking-tight">
               Furniture Built
               <span className="block text-[var(--primary)]">Around Your Vision</span>
             </h1>
           </Reveal>
 
           {/* SUBHEAD */}
-          <Reveal delay={0.25}>
+          <Reveal delay={0.25} className="relative z-10">
             <p className="mx-auto mt-5 sm:mt-6 max-w-xl sm:max-w-2xl text-[var(--text-muted)] text-base sm:text-base lg:text-lg leading-relaxed px-2">
-              Every piece is crafted to order — browse designs, customize finishes,
-              preview in 3D or AR, then collaborate with our production team until
-              it's perfect.
+              Choose a design, customize it, approve the workshop&apos;s quote, then follow
+              your piece through production to pickup or delivery.
             </p>
           </Reveal>
 
           {/* CTAs */}
-          <Reveal delay={0.35}>
+          <Reveal delay={0.35} className="relative z-10">
             <div className="flex flex-col sm:flex-row flex-wrap justify-center items-center gap-3 mt-8 sm:mt-10 w-full px-2">
               <button
                 onClick={() => router.push("/catalog")}
@@ -74,17 +73,17 @@ export default function HomePage() {
                 Explore Designs
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </button>
-              <button
-                onClick={() => router.push("/catalog")}
-                className="px-6 sm:px-7 py-3 sm:py-3.5 border border-[var(--primary)] hover:bg-[var(--surface-alt)] rounded-full font-medium text-[var(--primary)] text-sm transition w-full sm:w-auto"
+              <a
+                href="#how-it-works"
+                className="inline-flex justify-center px-6 sm:px-7 py-3 sm:py-3.5 border border-[var(--primary)] hover:bg-[var(--surface-alt)] rounded-full font-medium text-[var(--primary)] text-sm transition w-full sm:w-auto"
               >
                 How It Works
-              </button>
+              </a>
             </div>
           </Reveal>
 
           {/* TRUST PILLS */}
-          <Reveal delay={0.45}>
+          <Reveal delay={0.45} className="relative z-10">
             <div className="flex flex-wrap justify-center items-center gap-2 sm:gap-3 mt-8 sm:mt-12 px-2">
               {["3D & AR Preview", "Made to Order", "Custom Finishes", "Chat with Craftsmen"].map((pill) => (
                 <span
@@ -99,7 +98,7 @@ export default function HomePage() {
           </Reveal>
 
           {/* SCROLL CUE */}
-          <div className="bottom-3 sm:bottom-4 left-1/2 absolute -translate-x-1/2 animate-bounce" aria-hidden>
+          <div className="bottom-3 sm:bottom-4 left-1/2 absolute z-10 -translate-x-1/2 animate-bounce" aria-hidden>
             <div className="flex justify-center items-start pt-1.5 border-2 border-[var(--border)] rounded-full w-6 h-10">
               <div className="bg-[var(--accent)] rounded-full w-1 h-2" />
             </div>
@@ -295,60 +294,23 @@ export default function HomePage() {
         </section>
 
         {/* HOW IT WORKS */}
-        <section className="coffee-grain bg-[var(--surface-caramel)] px-4 sm:px-6 py-12 sm:py-16">
+        <section
+          id="how-it-works"
+          className="coffee-grain bg-[var(--surface-caramel)] px-4 sm:px-6 py-12 sm:py-16 scroll-mt-20"
+        >
           <div className="mx-auto max-w-7xl">
             <Reveal>
               <div className="mb-3 sm:mb-4 font-semibold text-[var(--primary)] text-xs uppercase tracking-widest">
                 Our Process
               </div>
               <h2 className="font-bold text-2xl sm:text-3xl lg:text-4xl">
-                From Idea to{" "}
-                <span className="text-[var(--text-muted)]">Doorstep</span>
+                From Design to{" "}
+                <span className="text-[var(--text-muted)]">Handoff</span>
               </h2>
             </Reveal>
 
-            <div className="gap-4 sm:gap-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 mt-6 sm:mt-8">
-              {[
-                {
-                  step: "01",
-                  icon: <Layers className="w-5 sm:w-6 h-5 sm:h-6" />,
-                  title: "Choose a Design",
-                  desc: "Browse our catalog of curated, made-to-order furniture designs.",
-                },
-                {
-                  step: "02",
-                  icon: <Sparkles className="w-5 sm:w-6 h-5 sm:h-6" />,
-                  title: "Customize & Preview",
-                  desc: "Select wood, finish, and texture. Preview live in 3D or place it in AR.",
-                },
-                {
-                  step: "03",
-                  icon: <MessageSquare className="w-5 sm:w-6 h-5 sm:h-6" />,
-                  title: "Collaborate",
-                  desc: "Chat directly with our craftsmen. Request changes before production starts.",
-                },
-                {
-                  step: "04",
-                  icon: <CheckCircle2 className="w-5 sm:w-6 h-5 sm:h-6" />,
-                  title: "Receive Your Piece",
-                  desc: "We build it, you approve it. Pickup or delivery — your choice.",
-                },
-              ].map(({ step, icon, title, desc }, i) => (
-                <Reveal key={step} delay={i * 0.1} from="bottom" className="h-full">
-                  <div className="group relative h-full bg-[var(--surface)] hover:bg-[var(--surface-alt)] p-5 sm:p-6 border border-[var(--border)] hover:border-[var(--accent)] rounded-2xl shadow-[0_6px_20px_rgba(59,40,27,0.10)] hover:-translate-y-1 overflow-hidden transition">
-                    <div className="flex justify-between items-center mb-4">
-                      <div className="flex justify-center items-center bg-[var(--surface-alt)] rounded-xl w-10 sm:w-12 h-10 sm:h-12 text-[var(--primary)]">
-                        {icon}
-                      </div>
-                      <span className="font-bold text-[var(--primary)] text-3xl sm:text-4xl transition">
-                        {step}
-                      </span>
-                    </div>
-                    <h3 className="font-semibold text-sm sm:text-base">{title}</h3>
-                    <p className="mt-2 text-[var(--text-muted)] text-xs sm:text-sm leading-relaxed">{desc}</p>
-                  </div>
-                </Reveal>
-              ))}
+            <div className="mt-6 sm:mt-8">
+              <PurchaseJourney />
             </div>
           </div>
         </section>
@@ -430,7 +392,6 @@ export default function HomePage() {
           </div>
         </footer>
 
-        <TutorialWidget />
       </div>
     </PageTransition>
   );

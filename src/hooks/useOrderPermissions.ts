@@ -10,10 +10,10 @@ import type { Order } from "@/types/order";
  *
  * FLOW:
  * requested
- * → accepted
+ * → accepted / awaiting_payment
  * → in_production (requires ANY payment)
  * → ready_for_pickup | ready_for_shipment
- * → shipped (delivery only)
+ * → shipped (delivery only, requires full payment)
  * → completed (requires FULL payment)
  * =========================================================
  */
@@ -37,6 +37,7 @@ export function useOrderPermissions(
 
     const isRequested = order_status === "requested";
     const isAccepted = order_status === "accepted";
+    const isAwaitingPayment = order_status === "awaiting_payment";
     const isInProduction = order_status === "in_production";
 
     const isReadyForPickup = order_status === "ready_for_pickup";
@@ -79,7 +80,8 @@ export function useOrderPermissions(
      */
     const canStartProduction =
       !isLocked &&
-      isAccepted &&
+      (isAccepted || isAwaitingPayment) &&
+      order.charge_status === "accepted" &&
       hasAnyPayment &&
       !isInProduction &&
       !isReadyForPickup &&
@@ -93,6 +95,7 @@ export function useOrderPermissions(
     const canMarkReady =
       !isLocked &&
       isInProduction &&
+      order.charge_status === "accepted" &&
       !isReadyForPickup &&
       !isReadyForShipment;
 
@@ -105,7 +108,10 @@ export function useOrderPermissions(
       !isLocked &&
       isDelivery &&
       isReadyForShipment &&
-      !isShipped;
+      !isShipped &&
+      order.charge_status === "accepted" &&
+      isFullyPaid &&
+      payment_status === "fully_paid";
 
     /**
      * =========================================================
@@ -118,6 +124,7 @@ export function useOrderPermissions(
       !isLocked &&
       isPickup &&
       isReadyForPickup &&
+      order.charge_status === "accepted" &&
       isFullyPaid &&
       payment_status === "fully_paid";
 
@@ -126,6 +133,7 @@ export function useOrderPermissions(
       !isLocked &&
       isDelivery &&
       isShipped &&
+      order.charge_status === "accepted" &&
       isFullyPaid &&
       payment_status === "fully_paid";
 

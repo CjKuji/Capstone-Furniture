@@ -34,7 +34,8 @@
     "react-hook-form": "^7.71.2",
     "react-qr-code": "^2.0.18",
     "three": "0.182.0",
-    "three-mesh-bvh": "^0.9.9"
+    "three-mesh-bvh": "^0.9.9",
+    "use-postal-ph": "^1.1.15"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

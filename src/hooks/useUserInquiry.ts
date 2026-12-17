@@ -46,7 +46,17 @@ export type InquiryItem = {
   inquiry_id: string;
   title: string | null;
   description: string;
+  furniture_type: string | null;
+  material_preference: string | null;
+  color_preference: string | null;
+  finish_preference: string | null;
+  intended_use: string | null;
   quantity: number;
+  dimension_length: number | null;
+  dimension_width: number | null;
+  dimension_height: number | null;
+  dimension_unit: "cm" | "in" | null;
+  dimensions_unknown: boolean;
   created_at: string;
   updated_at: string;
   inquiry_images: InquiryImage[]; 
@@ -60,8 +70,11 @@ export type InquiryData = {
   delivery_method: "pickup" | "delivery" | null;
   phone_number: string | null;
   pickup_location: string | null;
+  budget_preference: string | null;
+  desired_completion_date: string | null;
   status: CustomInquiryStatus;
   charge_status: string;
+  final_total_price?: number | null;
   inquiry_reference_code: string | null;
   inquiry_items: InquiryItem[];
   inquiry_charges: InquiryCharge[];
@@ -222,8 +235,8 @@ export const useCreateInquiry = () => {
 
   return useMutation({
     mutationFn: (payload: CreateInquiryPayload) => inquiryService.createInquiry(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inquiryKeys.lists() });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: inquiryKeys.lists() });
     },
     onError: (error: any) => {
       console.error("Inquiry submission execution failed:", error?.message || error);

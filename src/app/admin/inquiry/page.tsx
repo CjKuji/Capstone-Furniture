@@ -1,107 +1,184 @@
 "use client";
 
-import React from "react";
-import { Loader2, AlertTriangle, ShieldCheck, Eye } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, Eye, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import AdminInquiryCard from "@/app/components/AdminInquiryCard";
 import PageTransition from "@/app/components/PageTransition";
-import Reveal from "@/app/components/Reveal";
-import AdminInquiryCard from "@/app/components/AdminInquiryCard"; 
-import { useAdminInquiries } from "@/hooks/useAdminInquiry";
-import { useUser } from "@/hooks/useUser"; 
+import { useAdminInquiries, type AdminInquiryComposite } from "@/hooks/useAdminInquiry";
+import { useUser } from "@/hooks/useUser";
+
+type InquiryFilter = "all" | "attention" | "progress" | "completed";
+
+const INQUIRY_FILTERS: { key: InquiryFilter; label: string }[] = [
+  { key: "all", label: "All inquiries" },
+  { key: "attention", label: "Needs attention" },
+  { key: "progress", label: "In progress" },
+  { key: "completed", label: "Completed" },
+];
+
+const inquiryNeedsAttention = (inquiry: AdminInquiryComposite) =>
+  inquiry.status === "requested" ||
+  (inquiry.status === "under_review" &&
+    ["none", "rejected"].includes(inquiry.charge_status?.toLowerCase() ?? "none"));
 
 export default function AdminInquiriesPage() {
   const { user } = useUser();
   const currentAdminId = user?.id ?? "";
+  const { data: inquiries = [], isLoading, error, refetch } = useAdminInquiries({ limit: 50 });
+  const [activeFilter, setActiveFilter] = useState<InquiryFilter>("all");
 
-  // 1. Fetch live administrative inquiries across ALL active statuses (filter removed)
-  const { data: inquiries, isLoading, error, refetch } = useAdminInquiries({
-    limit: 50,
-  });
+  const inquiryCounts = useMemo(() => ({
+    all: inquiries.length,
+    attention: inquiries.filter(inquiryNeedsAttention).length,
+    progress: inquiries.filter((inquiry) =>
+      inquiry.status !== "completed" &&
+      inquiry.status !== "cancelled" &&
+      !inquiryNeedsAttention(inquiry)
+    ).length,
+    completed: inquiries.filter((inquiry) => inquiry.status === "completed").length,
+  }), [inquiries]);
+
+  const filteredInquiries = useMemo(() => inquiries.filter((inquiry) => {
+    if (activeFilter === "attention") return inquiryNeedsAttention(inquiry);
+    if (activeFilter === "progress") {
+      return inquiry.status !== "completed" &&
+        inquiry.status !== "cancelled" &&
+        !inquiryNeedsAttention(inquiry);
+    }
+    if (activeFilter === "completed") return inquiry.status === "completed";
+    return true;
+  }), [inquiries, activeFilter]);
 
   return (
     <PageTransition>
-      <div className="relative bg-[#0F0A06] min-h-screen font-sans text-white antialiased selection:bg-[#D4A97A]/30">
-        
-        <main className="pt-16 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
-          
-          {/* 1. EXECUTIVE HEADER BLOCK */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-white/5">
-            <Reveal>
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-[#A68056] uppercase text-[10px] font-black tracking-[0.2em]">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Operations Control Core
-                </div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight uppercase font-mono">
-                  Production <span className="text-[#D4A97A] font-light italic text-2xl lowercase font-sans">Pipeline</span>
-                </h1>
-                <p className="text-white/40 text-sm max-w-2xl leading-relaxed">
-                  Review raw structural blueprint designs, compute item values, modify order tracking statuses, and respond to customers.
-                </p>
+      <main className="admin-orders-page min-h-full p-4 text-[var(--text)] sm:p-6">
+        <div className="mx-auto max-w-7xl space-y-6">
+          <header className="flex flex-col gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--primary)]">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Operations
               </div>
-            </Reveal>
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
+                Custom inquiries
+              </h1>
+              <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-muted)]">
+                Review custom furniture requests, prepare quotes, and coordinate with customers.
+              </p>
+            </div>
+            {!isLoading && !error && (
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                {inquiries.length} {inquiries.length === 1 ? "inquiry" : "inquiries"}
+              </p>
+            )}
+          </header>
 
-          </div>
-
-          {/* 3. FETCH STATE ROUTING CANVASES */}
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-[400px] gap-3 bg-white/[0.01] border border-white/5 rounded-3xl border-dashed">
-              <Loader2 className="w-6 h-6 animate-spin text-[#D4A97A]" />
-              <p className="text-xs font-mono tracking-widest text-white/40 uppercase">Mapping Administrative Channels...</p>
+            <div className="space-y-3" aria-label="Loading inquiries">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="h-[4.5rem] animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+                />
+              ))}
             </div>
           ) : error ? (
-            <div className="p-8 bg-red-950/10 border border-red-900/20 rounded-3xl text-center max-w-xl mx-auto space-y-4">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-red-500/10 text-red-400 mb-2">
-                <AlertTriangle className="w-6 h-6" />
+            <div className="mx-auto max-w-xl space-y-4 rounded-2xl border border-[var(--danger)]/25 bg-[var(--surface)] p-8 text-center">
+              <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--danger-tint)] text-[var(--danger)]">
+                <AlertTriangle className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h3 className="text-sm font-bold text-red-200">Pipeline Synchronization Broken</h3>
-              <p className="text-xs text-red-400/80 font-mono max-w-md mx-auto leading-relaxed bg-black/40 p-3 rounded-xl border border-red-900/30">
-                {error instanceof Error ? error.message : "Error pulling database records for client custom requests."}
+              <h2 className="text-sm font-semibold text-[var(--text)]">Couldn’t load inquiries</h2>
+              <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-xs leading-relaxed text-[var(--text-muted)]">
+                {error.message || "Please try again in a moment."}
               </p>
               <button
                 type="button"
-                onClick={() => refetch()}
-                className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#D4A97A] hover:text-white bg-[#D4A97A]/5 hover:bg-[#D4A97A]/10 border border-[#D4A97A]/20 px-4 py-2 rounded-lg transition-all"
+                onClick={() => void refetch()}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
-                Reconnect Live Stream
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry
               </button>
             </div>
-          ) : !inquiries || inquiries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-12 bg-gradient-to-b from-white/[0.02] to-transparent border border-white/5 rounded-3xl border-dashed h-[350px] text-center">
-              <div className="bg-white/5 p-4 rounded-full text-white/30 mb-4 border border-white/10">
-                <Eye className="w-7 h-7" />
+          ) : inquiries.length === 0 ? (
+            <div className="mx-auto flex max-w-xl flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-4 py-12 text-center sm:py-14">
+              <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--primary)]">
+                <Eye className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h3 className="text-base font-bold text-white/80">No Inquiries Found</h3>
-              <p className="text-xs text-white/40 mt-1.5 max-w-xs leading-relaxed">
-                There are currently no active client-submitted layout configurations in the pipeline.
-              </p>
+              <div>
+                <h2 className="font-semibold tracking-tight text-[var(--text)]">No inquiries found</h2>
+                <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-[var(--text-muted)]">
+                  Customer-submitted custom furniture requests will appear here.
+                </p>
+              </div>
             </div>
           ) : (
-            
-            /* 4. RESPONSIVE OPTIMIZED COMPONENT DISPLAY GRID */
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
-              {inquiries.map((inquiry) => {
-                const activeChatRow = inquiry.conversations && inquiry.conversations.length > 0 
-                  ? inquiry.conversations[0] 
-                  : null;
+            <section className="space-y-3" aria-label="Customer inquiries">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Filter inquiries">
+                {INQUIRY_FILTERS.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveFilter(key)}
+                    aria-pressed={activeFilter === key}
+                    className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                      activeFilter === key
+                        ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]"
+                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {label}
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${activeFilter === key ? "bg-white/15" : "bg-[var(--surface-alt)]"}`}>
+                      {inquiryCounts[key]}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
-                const conversationParam = activeChatRow ? {
-                  id: activeChatRow.id,
-                  admin_unread_count: activeChatRow.admin_unread_count ?? 0,
-                  customer_unread_count: activeChatRow.customer_unread_count ?? 0,
-                } : null;
+              {filteredInquiries.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-4 py-8 text-center">
+                  <p className="text-sm font-semibold text-[var(--text)]">
+                    {activeFilter === "attention"
+                      ? "No inquiries need attention."
+                      : activeFilter === "progress"
+                        ? "No inquiries in progress."
+                        : "No completed inquiries."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveFilter("all")}
+                    className="mt-2 text-xs font-semibold text-[var(--primary)] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  >
+                    View all inquiries
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredInquiries.map((inquiry) => {
+                    const activeChat = inquiry.conversations?.[0];
+                    const conversation = activeChat
+                      ? {
+                          id: activeChat.id,
+                          admin_unread_count: activeChat.admin_unread_count ?? 0,
+                          customer_unread_count: activeChat.customer_unread_count ?? 0,
+                        }
+                      : null;
 
-                return (
-                  <AdminInquiryCard 
-                    key={inquiry.id} 
-                    inquiry={inquiry} 
-                    conversation={conversationParam} 
-                    adminId={currentAdminId}
-                  />
-                );
-              })}
-            </div>
+                    return (
+                      <AdminInquiryCard
+                        key={inquiry.id}
+                        inquiry={inquiry}
+                        conversation={conversation}
+                        adminId={currentAdminId}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           )}
-        </main>
-      </div>
+        </div>
+      </main>
     </PageTransition>
   );
 }

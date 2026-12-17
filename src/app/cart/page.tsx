@@ -49,9 +49,8 @@ function CartFurnitureCard({
 
   return (
     <div
-      onClick={onToggleSelect}
       className={`
-        group relative flex h-full min-h-0 flex-col cursor-pointer sm:flex-row
+        group relative flex h-full min-h-0 flex-col sm:flex-row
         bg-[var(--surface)] hover:bg-[var(--surface)]
         border rounded-2xl overflow-hidden
         transition-all duration-300
@@ -62,7 +61,7 @@ function CartFurnitureCard({
       `}
     >
       {/* ── IMAGE ── */}
-      <div className="relative bg-[var(--surface-alt)] h-36 overflow-hidden sm:h-auto sm:min-h-[9rem] sm:w-40 sm:shrink-0 lg:w-48">
+      <div className="relative h-36 w-full shrink-0 overflow-hidden bg-[var(--surface-alt)] sm:h-40 sm:w-40 lg:w-48">
         {thumbnail ? (
           <img
             src={thumbnail}
@@ -101,28 +100,6 @@ function CartFurnitureCard({
               {imgCount}
             </span>
           )}
-        </div>
-
-        <div
-          className={`
-            absolute inset-0 flex items-center justify-center
-            transition-all duration-300
-            ${selected
-              ? "bg-[var(--accent)]/10 backdrop-blur-[1px]"
-              : "bg-transparent group-hover:bg-[var(--wood-dark)]/10 group-hover:backdrop-blur-[1px]"}
-          `}
-        >
-          <div
-            className={`
-              flex items-center justify-center rounded-full border-2 w-10 h-10
-              transition-all duration-300 shadow-lg
-              ${selected
-                ? "border-[var(--accent)] bg-[var(--accent)] scale-100 opacity-100"
-                : "border-[var(--on-wood)]/75 bg-[var(--wood-dark)]/65 scale-90 opacity-0 group-hover:opacity-100 group-hover:scale-100"}
-            `}
-          >
-            <CheckCircle2 className={`w-5 h-5 ${selected ? "text-[var(--wood-dark)]" : "text-[var(--on-wood)]"}`} />
-          </div>
         </div>
 
         {selected && (
@@ -190,17 +167,21 @@ function CartFurnitureCard({
         </div>
 
         <div className="flex items-center justify-between mt-auto pt-1 gap-2 sm:mt-0 sm:w-40 sm:shrink-0 sm:flex-col sm:items-stretch sm:border-l sm:border-[var(--border)] sm:pl-3 lg:w-44">
-          <p className="text-[10px] text-[var(--text-muted)] sm:text-right">
-            {selected ? "Click to deselect" : "Click to select for order"}
-          </p>
+          <label className="flex min-h-10 items-center gap-2 text-[11px] font-medium text-[var(--text-muted)]">
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={onToggleSelect}
+              aria-label={`Select for order: ${item.name}`}
+              className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
+            />
+            Select for order
+          </label>
 
           <div className="flex items-center gap-1.5 shrink-0 lg:justify-end">
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                router.push(`/furniture/${item.id}`);
-              }}
+              onClick={() => router.push(`/furniture/${item.id}`)}
               aria-label="View furniture details"
               className="flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--primary)] hover:text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--surface)] transition-all"
             >
@@ -209,10 +190,7 @@ function CartFurnitureCard({
 
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemove();
-              }}
+              onClick={onRemove}
               aria-label="Remove from cart"
               className="flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--danger)] hover:text-[var(--danger)] hover:border-[var(--danger)] hover:bg-[var(--danger-tint)] transition-all"
             >
@@ -302,7 +280,7 @@ export default function CartPage() {
               </h1>
               {count > 0 && (
                 <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-                  Select the designs you want to order, then click Place Order.
+                  Select designs, customize your request, and choose pickup or delivery. Approve the confirmed quote and pay the deposit before production.
                 </p>
               )}
             </div>
@@ -427,13 +405,13 @@ export default function CartPage() {
                     <>
                       <div className="flex-1 min-w-0">
                         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                          Ready to order
+                          Ready to request a quote
                         </p>
                         <p className="text-sm font-semibold text-[var(--text)] truncate">
                           {selectedCount} design{selectedCount !== 1 ? "s" : ""} selected
                           <span className="text-[var(--primary)] ml-2">
                             ₱{baseTotalPrice.toLocaleString()}
-                            <span className="text-[var(--text-muted)] font-normal text-[10px]"> base</span>
+                            <span className="text-[var(--text-muted)] font-normal text-[10px]"> base estimate</span>
                           </span>
                         </p>
                       </div>

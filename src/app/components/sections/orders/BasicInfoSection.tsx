@@ -19,15 +19,14 @@ type OrderItemSnapshot = {
 
 type Props = {
   items?: OrderItemSnapshot[];
+  customerTheme?: boolean;
 };
 
 /* ========================================================= */
 
-export default function OrderBasicInfoSection({ items = [] }: Props) {
+export default function OrderBasicInfoSection({ items = [], customerTheme = false }: Props) {
   if (!items.length) {
-    return (
-      <p className="text-sm text-white/25 italic">No furniture snapshots available.</p>
-    );
+    return <p className={`text-sm italic ${customerTheme ? "text-[var(--text-muted)]" : "text-white/25"}`}>No furniture snapshots available.</p>;
   }
 
   return (
@@ -39,8 +38,8 @@ export default function OrderBasicInfoSection({ items = [] }: Props) {
           return (
             <div
               key={item.id ?? index}
-              className="px-4 py-3 rounded-xl text-xs text-white/25 italic"
-              style={{
+              className={`px-4 py-3 rounded-xl text-xs italic ${customerTheme ? "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]" : "text-white/25"}`}
+              style={customerTheme ? undefined : {
                 background: "rgba(255,255,255,0.03)",
                 border: "1px solid rgba(255,255,255,0.06)",
               }}
@@ -62,12 +61,12 @@ export default function OrderBasicInfoSection({ items = [] }: Props) {
           <div key={item.id ?? index} className="space-y-4">
             {/* SUB HEADER */}
             <div className="flex items-center gap-3">
-              <div className="w-1 h-4 rounded-full" style={{ background: "#D4A97A" }} />
+              <div className={`w-1 h-4 rounded-full ${customerTheme ? "bg-[var(--accent)]" : ""}`} style={customerTheme ? undefined : { background: "#D4A97A" }} />
               <div>
-                <p className="text-xs font-semibold text-white/40 uppercase tracking-widest">
+                <p className={`text-xs font-semibold uppercase tracking-widest ${customerTheme ? "text-[var(--text)]" : "text-white/40"}`}>
                   {s.name ?? "Unnamed Item"}
                 </p>
-                <p className="text-[10px] text-white/20 uppercase tracking-wider mt-0.5">
+                <p className={`text-[10px] uppercase tracking-wider mt-0.5 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/20"}`}>
                   Snapshot locked at order time
                 </p>
               </div>
@@ -75,66 +74,67 @@ export default function OrderBasicInfoSection({ items = [] }: Props) {
 
             {/* DESCRIPTION */}
             {s.description ? (
-              <p className="text-sm text-white/60 leading-relaxed">
+              <p className={`text-sm leading-relaxed ${customerTheme ? "text-[var(--text)]" : "text-white/60"}`}>
                 {s.description}
               </p>
             ) : (
-              <p className="text-sm text-white/25 italic">No description provided.</p>
+              <p className={`text-sm italic ${customerTheme ? "text-[var(--text-muted)]" : "text-white/25"}`}>No description provided.</p>
             )}
 
             {/* META DATA INFORMATION GRID */}
             <div className="grid grid-cols-2 gap-3">
               <div
-                className="px-4 py-3 rounded-xl"
-                style={{
+                className={`px-4 py-3 rounded-xl ${customerTheme ? "bg-[var(--surface-alt)] border border-[var(--border)]" : ""}`}
+                style={customerTheme ? undefined : {
                   background: "rgba(255,255,255,0.04)",
                   border: "1px solid rgba(255,255,255,0.06)",
                 }}
               >
-                <p className="text-[10px] text-white/30 uppercase tracking-widest mb-1">Category</p>
-                <p className="text-sm font-medium text-white capitalize">{s.category ?? "Uncategorized"}</p>
+                <p className={`text-[10px] uppercase tracking-widest mb-1 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>Category</p>
+                <p className={`text-sm font-medium capitalize ${customerTheme ? "text-[var(--text)]" : "text-white"}`}>{s.category ?? "Uncategorized"}</p>
               </div>
 
               <div
-                className="px-4 py-3 rounded-xl"
-                style={{
+                className={`px-4 py-3 rounded-xl ${customerTheme ? "bg-[var(--surface-alt)] border border-[var(--border)]" : ""}`}
+                style={customerTheme ? undefined : {
                   background: "rgba(255,255,255,0.04)",
                   border: "1px solid rgba(255,255,255,0.06)",
                 }}
               >
-                <p className="text-[10px] text-white/30 uppercase tracking-widest mb-1">Base Price</p>
-                <p className="text-sm font-semibold" style={{ color: "#D4A97A" }}>
+                <p className={`text-[10px] uppercase tracking-widest mb-1 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>Base Price</p>
+                <p className={`text-sm font-semibold ${customerTheme ? "text-[var(--primary)]" : ""}`} style={customerTheme ? undefined : { color: "#D4A97A" }}>
                   {s.base_price != null ? `₱${Number(s.base_price).toLocaleString()}` : "—"}
                 </p>
               </div>
+
             </div>
 
             {/* STRUCTURAL EXTRA INFO: DIMENSIONS & 3D AVAILABILITY */}
             <div className="grid grid-cols-2 gap-3">
               {hasDimensions && (
                 <div
-                  className="px-4 py-3 rounded-xl col-span-1"
-                  style={{
+                  className={`px-4 py-3 rounded-xl col-span-1 ${customerTheme ? "bg-[var(--surface-alt)] border border-[var(--border)]" : ""}`}
+                  style={customerTheme ? undefined : {
                     background: "rgba(255,255,255,0.04)",
                     border: "1px solid rgba(255,255,255,0.06)",
                   }}
                 >
-                  <p className="text-[10px] text-white/30 uppercase tracking-widest mb-2">
+                  <p className={`text-[10px] uppercase tracking-widest mb-2 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>
                     Dimensions (cm)
                   </p>
-                  <div className="flex items-center gap-2.5 text-sm text-white/70">
+                  <div className={`flex items-center gap-2.5 text-sm ${customerTheme ? "text-[var(--text)]" : "text-white/70"}`}>
                     <span>
-                      <span className="text-xs text-white/30 mr-1">W</span>
+                      <span className={`text-xs mr-1 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>W</span>
                       {s.width_cm ?? "—"}
                     </span>
-                    <span className="text-white/20">×</span>
+                    <span className={customerTheme ? "text-[var(--text-muted)]" : "text-white/20"}>×</span>
                     <span>
-                      <span className="text-xs text-white/30 mr-1">D</span>
+                      <span className={`text-xs mr-1 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>D</span>
                       {s.depth_cm ?? "—"}
                     </span>
-                    <span className="text-white/20">×</span>
+                    <span className={customerTheme ? "text-[var(--text-muted)]" : "text-white/20"}>×</span>
                     <span>
-                      <span className="text-xs text-white/30 mr-1">H</span>
+                      <span className={`text-xs mr-1 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>H</span>
                       {s.height_cm ?? "—"}
                     </span>
                   </div>
@@ -142,14 +142,14 @@ export default function OrderBasicInfoSection({ items = [] }: Props) {
               )}
 
               <div
-                className={`px-4 py-3 rounded-xl ${hasDimensions ? "col-span-1" : "col-span-2"}`}
-                style={{
+                className={`px-4 py-3 rounded-xl ${hasDimensions ? "col-span-1" : "col-span-2"} ${customerTheme ? "bg-[var(--surface-alt)] border border-[var(--border)]" : ""}`}
+                style={customerTheme ? undefined : {
                   background: "rgba(255,255,255,0.04)",
                   border: "1px solid rgba(255,255,255,0.06)",
                 }}
               >
-                <p className="text-[10px] text-white/30 uppercase tracking-widest mb-1">3D Assets</p>
-                <p className="text-sm font-medium text-white">
+                <p className={`text-[10px] uppercase tracking-widest mb-1 ${customerTheme ? "text-[var(--text-muted)]" : "text-white/30"}`}>3D Assets</p>
+                <p className={`text-sm font-medium ${customerTheme ? "text-[var(--text)]" : "text-white"}`}>
                   {s.model_url ? "Production Model Ready" : "None Provided"}
                 </p>
               </div>

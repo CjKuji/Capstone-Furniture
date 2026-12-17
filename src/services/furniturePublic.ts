@@ -22,6 +22,7 @@ export async function getFurniturePublic(): Promise<FurniturePublicListItem[]> {
       slug,
       description,
       base_price,
+      production_days,
       width_cm,
       depth_cm,
       height_cm,
@@ -72,6 +73,7 @@ export async function getFurniturePublic(): Promise<FurniturePublicListItem[]> {
       slug: item.slug,
       description: item.description,
       base_price: Number(item.base_price),
+      production_days: item.production_days,
 
       width_cm: item.width_cm ? Number(item.width_cm) : null,
       depth_cm: item.depth_cm ? Number(item.depth_cm) : null,
@@ -109,6 +111,7 @@ export async function getFurniturePublicById(
       slug,
       description,
       base_price,
+      production_days,
       width_cm,
       depth_cm,
       height_cm,
@@ -163,6 +166,8 @@ function transformFurniturePublic(item: any): FurniturePublicDetail {
     slug: item.slug,
     description: item.description,
     base_price: Number(item.base_price),
+    production_days:
+      item.production_days == null ? null : Number(item.production_days),
 
     model_url: item.model_url,
 

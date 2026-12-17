@@ -19,14 +19,15 @@ export interface UpdateInquiryChargeInput {
 
 export const inquiryChargeService = {
   /**
-   * Updates the charge status to 'pending' whenever a modification occurs.
-   * Keeps the inquiry status untouched so it stays under review.
+   * Resets the quote to pending and clears its prior confirmed total whenever pricing changes.
+   * Keeps the inquiry status under review until pricing is accepted.
    */
   async resetAndAdvanceInquiryStatus(supabase: SupabaseClient, inquiryId: string) {
     const { error } = await supabase
       .from("inquiries")
       .update({ 
-        charge_status: 'pending'
+        charge_status: 'pending',
+        final_total_price: null,
       }) 
       .eq("id", inquiryId);
       

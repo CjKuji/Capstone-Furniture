@@ -15,7 +15,8 @@ const SUGGESTED_QUESTIONS = [
 
 export default function GlobalAIChatbot() {
   const pathname = usePathname();
-  const isFurnitureDetailPage = pathname.startsWith("/furniture/");
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const showStandaloneChatButton = isAdminRoute;
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [mounted, setMounted] = useState(false);
@@ -31,6 +32,21 @@ export default function GlobalAIChatbot() {
     const frame = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(frame);
   }, []);
+
+  useEffect(() => {
+    const handleOpenChat = () => setOpen(true);
+    const handleCloseChat = () => setOpen(false);
+    window.addEventListener("woodforge:open-chat", handleOpenChat);
+    window.addEventListener("woodforge:close-chat", handleCloseChat);
+    return () => {
+      window.removeEventListener("woodforge:open-chat", handleOpenChat);
+      window.removeEventListener("woodforge:close-chat", handleCloseChat);
+    };
+  }, []);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 100);
@@ -61,54 +77,44 @@ export default function GlobalAIChatbot() {
 
   return createPortal(
     <div data-chatbot-root>
-      {/* Floating button */}
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Open AI assistant"
-        className={`group fixed bottom-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg hover:bg-[var(--primary-hover)] transition-all hover:scale-105 active:scale-95 print:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 ${
-          isFurnitureDetailPage ? "left-6 right-auto" : "right-6"
-        }`}
-        style={{ boxShadow: "0 8px 32px rgba(59,40,27,0.18)" }}
-      >
-        {!open && (
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute bottom-1/2 translate-y-1/2 whitespace-nowrap rounded-lg bg-[var(--wood-dark)] px-3 py-1.5 text-xs font-medium text-[var(--on-wood)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${
-              isFurnitureDetailPage ? "left-full ml-3" : "right-full mr-3"
-            }`}
-          >
-            Chat with us
-          </span>
-        )}
-        {open ? (
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path
-              d="M15 5L5 15M5 5l10 10"
-              stroke="var(--primary-foreground)"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        ) : (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 2C6.48 2 2 6.03 2 11c0 2.76 1.3 5.23 3.37 6.94L4 22l4.5-1.5C9.6 20.83 10.78 21 12 21c5.52 0 10-4.03 10-9S17.52 2 12 2z"
-              fill="var(--primary-foreground)"
-            />
-            <circle cx="8.5" cy="11" r="1.2" fill="var(--primary)" />
-            <circle cx="12" cy="11" r="1.2" fill="var(--primary)" />
-            <circle cx="15.5" cy="11" r="1.2" fill="var(--primary)" />
-          </svg>
-        )}
-      </button>
+      {showStandaloneChatButton && (
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? "Close AI assistant" : "Open AI assistant"}
+          aria-expanded={open}
+          className="group fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg transition-all hover:scale-105 hover:bg-[var(--primary-hover)] active:scale-95 print:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
+          style={{ boxShadow: "0 8px 32px rgba(59,40,27,0.18)" }}
+        >
+          {open ? (
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path
+                d="M15 5L5 15M5 5l10 10"
+                stroke="var(--primary-foreground)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2C6.48 2 2 6.03 2 11c0 2.76 1.3 5.23 3.37 6.94L4 22l4.5-1.5C9.6 20.83 10.78 21 12 21c5.52 0 10-4.03 10-9S17.52 2 12 2z"
+                fill="var(--primary-foreground)"
+              />
+              <circle cx="8.5" cy="11" r="1.2" fill="var(--primary)" />
+              <circle cx="12" cy="11" r="1.2" fill="var(--primary)" />
+              <circle cx="15.5" cy="11" r="1.2" fill="var(--primary)" />
+            </svg>
+          )}
+        </button>
+      )}
 
       {/* Chat panel */}
       {open && (
         <div
-          className={"fixed z-[9999] left-1/2 -translate-x-1/2 bottom-6 print:hidden " +
-            "sm:bottom-auto sm:top-6 sm:left-auto sm:translate-x-0 sm:right-6 " +
+          className={"fixed z-[9999] left-1/2 -translate-x-1/2 bottom-40 print:hidden " +
+            "sm:bottom-auto sm:top-6 sm:left-6 sm:translate-x-0 " +
             "flex flex-col w-[95vw] max-w-[420px] sm:w-[420px] h-[60vh] max-h-[calc(100vh-96px)] " +
-            "sm:h-[calc(100vh-120px)] rounded-3xl overflow-hidden bg-[var(--surface)] border border-[var(--border)]"}
+            "sm:h-[calc(100vh-184px)] rounded-3xl overflow-hidden bg-[var(--surface)] border border-[var(--border)]"}
           style={{ boxShadow: "0 24px 64px rgba(59,40,27,0.16)" }}
         >
           {/* Header */}

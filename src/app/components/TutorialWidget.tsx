@@ -1,267 +1,455 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  Layers,
-  HelpCircle,
   ArrowRight,
-  X,
-  Undo2,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Info,
-  ShoppingBag,
-  Compass
+  FileText,
+  Hammer,
+  HelpCircle,
+  Layers,
+  MessageSquare,
+  PackageCheck,
+  Ruler,
+  Sparkles,
+  Truck,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 
+type GuideType = "order" | "inquiry";
+
+type GuideStep = {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+};
+
+type GuidePath = {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  steps: GuideStep[];
+};
+
+const GUIDE_PATHS: Record<GuideType, GuidePath> = {
+  order: {
+    title: "Order from the catalog",
+    description: "Choose a listed design, then personalize it for your space.",
+    icon: Layers,
+    steps: [
+      {
+        title: "Choose a design",
+        description:
+          "Browse the catalog and open the product that fits your needs. Its listed price is a starting estimate, not the confirmed order total.",
+        icon: Layers,
+      },
+      {
+        title: "Customize and request a quote",
+        description:
+          "Choose a finish and quantity, describe any custom dimensions or options, and select pickup or delivery. After you submit, the status is Under review while the workshop checks your request.",
+        icon: Sparkles,
+      },
+      {
+        title: "Review the confirmed price",
+        description:
+          "The status is Price being confirmed while the workshop prepares your quote. Use the Message workshop chat on your order to share reference pictures and confirm the design, dimensions, and finish. When the quote is ready, check that those details and the total are correct. If anything needs changing, discuss it with the workshop before approving.",
+        icon: FileText,
+      },
+      {
+        title: "Approve the quote and pay the deposit",
+        description:
+          "Approve the quote only after you and the workshop agree on the design and total price, then pay the deposit. The status shows Payment needed, then Checking payment if verification is pending. Production starts after payment is confirmed.",
+        icon: CheckCircle2,
+      },
+      {
+        title: "Follow production",
+        description:
+          "The status Being made means production has started. Check your order for updates and message the workshop if you have a question.",
+        icon: Hammer,
+      },
+      {
+        title: "Arrange pickup or delivery",
+        description:
+          "Your status changes to Ready for pickup or Ready to ship. Pay any remaining balance before handoff; shipped orders show On the way until delivery, then Completed.",
+        icon: Truck,
+      },
+    ],
+  },
+  inquiry: {
+    title: "Request a custom build",
+    description: "Start here for a new design or requirements not covered by a catalog listing.",
+    icon: MessageSquare,
+    steps: [
+      {
+        title: "Describe what you need",
+        description:
+          "Start a custom inquiry for a design or specification that is not available in the catalog. After you submit, its status is Waiting for review.",
+        icon: MessageSquare,
+      },
+      {
+        title: "Share your specifications",
+        description:
+          "Add the dimensions, material, finish, and options you have in mind, plus notes or reference images. As the workshop reviews your submitted details, the status shows In review.",
+        icon: Ruler,
+      },
+      {
+        title: "Work through the details",
+        description:
+          "Use the Message workshop chat on your inquiry to answer questions, share reference pictures, and confirm the design and specifications. The status stays In review while the workshop works through the details.",
+        icon: Sparkles,
+      },
+      {
+        title: "Review or revise the quote",
+        description:
+          "When the status is Quote ready, check that the design, specifications, and proposed price are all correct. Approve only when you agree; otherwise, discuss changes in the inquiry chat and request a revision.",
+        icon: FileText,
+      },
+      {
+        title: "Pay the deposit to begin",
+        description:
+          "After approving the quote, pay the deposit. The status shows Payment needed, then Checking payment during verification. Production starts when payment is confirmed.",
+        icon: CheckCircle2,
+      },
+      {
+        title: "Follow production and handoff",
+        description:
+          "Follow statuses from Being made to Ready for pickup or Ready to ship. Pay any remaining balance before handoff; shipped pieces show In Transit until delivery, then Completed.",
+        icon: PackageCheck,
+      },
+    ],
+  },
+};
+
 export default function TutorialWidget() {
-  const router = useRouter();
-  const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [activePipeline, setActivePipeline] = useState<"order" | "inquiry" | null>(null);
-  const [activeStep, setActiveStep] = useState<number>(0);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeGuide, setActiveGuide] = useState<GuideType | null>(null);
+  const [activeStep, setActiveStep] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const firstGuideButtonRef = useRef<HTMLButtonElement>(null);
+  const activeStepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previousGuideRef = useRef<GuideType | null>(null);
 
-  // Standard Order Process Steps
-  const orderSteps = [
-    {
-      title: "1. Choose & Customize Your Design",
-      desc: "Look through our catalog to pick a base furniture design. You can change the wood types, view the item in 3D, or use AR to see how it fits in your physical space.",
-    },
-    {
-      title: "2. Set Delivery, Description & Images",
-      desc: "Choose to order the base design or add custom finishes. Write a description and upload reference images for your order. For pickup, add your phone number. For home delivery, include your phone number and address.",
-    },
-    {
-      title: "3. Admin Review & Live Chat Setup",
-      desc: "Our team reviews your order requests. The admin will either accept or reject it, then add any extra charges. If you have questions, you can message our team through our chat system, where you and the builders can see your original description and reference images.",
-    },
-    {
-      title: "4. Accept Charges & Make First Payment",
-      desc: "Check the final costs. If you agree, you can pay a 50% deposit or pay the full amount upfront. As soon as you pay, our team starts building your furniture.",
-    },
-    {
-      title: "5. Production Status & Final Delivery",
-      desc: "Watch your item get built step-by-step. If you paid a 50% deposit, you must pay the remaining 50% balance before we release your item. If you paid in full upfront, your item is sent or ready for pickup immediately.",
-    },
-  ];
+  const selectedGuide = activeGuide ? GUIDE_PATHS[activeGuide] : null;
+  const selectedStep = selectedGuide?.steps[activeStep];
+  const ActiveStepIcon = selectedStep?.icon;
 
-  // Custom Blueprint Inquiry Steps
-  const inquirySteps = [
-    {
-      title: "1. Send a Custom Blueprint",
-      desc: "If you need unique dimensions or rare types of wood that aren't on our standard list, you can submit a custom inquiry form directly.",
-    },
-    {
-      title: "2. Fill Out the Custom Form",
-      desc: "Type in your exact measurements, upload your drawings, specify weight limits, and choose your hardware to open a custom build ticket.",
-    },
-    {
-      title: "3. Chat & Adjust Charges on the Inquiry",
-      desc: "Your ticket opens a live workspace conversation. Chat directly with our master craftsmen to finalize details. The admin calculates your custom pricing and adds line-item charges directly onto this inquiry.",
-    },
-    {
-      title: "4. Accept Charges & Convert to Order",
-      desc: "Review your custom pricing breakdown. Once you hit 'Accept Charges', your inquiry instantly transforms into an official furniture order! The system copies over your requirements, updates the chat room context, and initiates the payment cycle.",
-    },
-    {
-      title: "5. Down-Payment & Workshop Queue",
-      desc: "Settle either a 50% down-payment or 100% full payment upfront to push your custom blueprint onto the workshop production floor. You can track completion progress and settle milestones directly from your dashboard.",
-    },
-  ];
+  const closeWidget = useCallback(() => {
+    setIsOpen(false);
+    setActiveGuide(null);
+    setActiveStep(0);
+    previousGuideRef.current = null;
+    triggerRef.current?.focus();
+  }, []);
 
-  const currentSteps = activePipeline === "order" ? orderSteps : inquirySteps;
+  const openWidget = useCallback(() => {
+    window.dispatchEvent(new Event("woodforge:close-chat"));
+    setActiveGuide(null);
+    setActiveStep(0);
+    setIsOpen(true);
+  }, []);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) titleRef.current?.focus();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (activeGuide) {
+      activeStepHeadingRef.current?.focus();
+    } else if (previousGuideRef.current) {
+      firstGuideButtonRef.current?.focus();
+    }
+
+    previousGuideRef.current = activeGuide;
+  }, [activeGuide, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeWidget();
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, closeWidget]);
+
+  const startGuide = (guide: GuideType) => {
+    setActiveGuide(guide);
+    setActiveStep(0);
+  };
+
+  const showGuideSelector = () => {
+    setActiveGuide(null);
+    setActiveStep(0);
+  };
 
   const handleNext = () => {
-    if (activeStep < currentSteps.length - 1) {
-      setActiveStep((prev) => prev + 1);
-    } else {
-      closeWidget();
+    if (!selectedGuide) return;
+    if (activeStep < selectedGuide.steps.length - 1) {
+      setActiveStep((step) => step + 1);
+      return;
     }
+    closeWidget();
   };
 
-  const handlePrev = () => {
-    if (activeStep > 0) {
-      setActiveStep((prev) => prev - 1);
-    }
-  };
+  if (!mounted) return null;
 
-  const startPipeline = (type: "order" | "inquiry") => {
-    setActivePipeline(type);
-    setActiveStep(0);
-  };
-
-  const closeWidget = () => {
-    setIsOpen(false);
-    setActivePipeline(null);
-    setActiveStep(0);
-  };
-
-  return (
+  return createPortal(
     <>
-      {/* FLOATING ACTION TRIGGER */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 left-6 z-40 flex items-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] shadow-[0_8px_24px_rgba(59,40,27,0.18)] px-4 py-2.5 rounded-full font-bold text-[var(--primary-foreground)] text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 group"
+        ref={triggerRef}
+        type="button"
+        onClick={() => {
+          if (isOpen) {
+            closeWidget();
+            return;
+          }
+          openWidget();
+        }}
+        aria-expanded={isOpen}
+        aria-controls="ordering-help-panel"
+        aria-label={isOpen ? "Close help menu" : "Open help guides or chat with us"}
+        className="fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-full bg-[var(--primary)] px-4 py-3 text-xs font-semibold text-[var(--primary-foreground)] shadow-[0_8px_24px_rgba(59,40,27,0.18)] transition hover:bg-[var(--primary-hover)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 sm:left-6"
       >
-        <HelpCircle className="w-4 h-4 text-[var(--primary-foreground)]" />
-        <span>Interactive Guide</span>
+        <HelpCircle className="h-4 w-4" aria-hidden="true" />
+        <span>Help &amp; chat</span>
       </button>
 
-      {/* FLYOUT MODAL WINDOW */}
-      {isOpen && (
-        <div className="fixed inset-x-4 bottom-24 sm:left-auto sm:right-6 z-50 flex flex-col border border-[var(--border)] bg-[var(--surface)] shadow-[0_12px_40px_rgba(59,40,27,0.16)] p-4 sm:p-5 rounded-xl w-auto sm:w-[440px] max-h-[82vh] text-[var(--text)] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
-          
-          {/* HEADER CONTROLS */}
-          <div className="flex justify-between items-center pb-3 border-[var(--border)] border-b">
-            <div className="flex items-center gap-1.5">
-              <Compass className="w-4 h-4 text-[var(--primary)]" />
-              <span className="font-mono font-bold text-[10px] text-[var(--primary)] uppercase tracking-wider">
-                Onboarding Simulator
+      <section
+        id="ordering-help-panel"
+        role="dialog"
+        aria-modal="false"
+        aria-hidden={!isOpen}
+        aria-labelledby="ordering-help-title"
+        className={`${isOpen ? "flex" : "hidden"} fixed bottom-40 left-4 z-50 max-h-[calc(100dvh-11rem)] w-[calc(100vw-2rem)] max-w-[420px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_16px_48px_rgba(59,40,27,0.2)] sm:left-6`}
+      >
+          <header className="flex items-start justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface-alt)] px-4 py-3.5 sm:px-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)]">
+                <HelpCircle className="h-5 w-5" aria-hidden="true" />
               </span>
-            </div>
-            <button 
-              onClick={closeWidget} 
-              className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
-              aria-label="Close guide"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto custom-scrollbar pr-0.5">
-            {activePipeline === null ? (
-              /* MATRIX PATHWAY SELECTOR */
-              <div className="space-y-3 mt-3.5">
-                <p className="text-[var(--text-muted)] text-xs leading-relaxed font-medium">
-                  Select a tailored pipeline pathway below to discover exactly how blueprint milestones and workshop production builds step forward.
+              <div>
+                <h2
+                  id="ordering-help-title"
+                  ref={titleRef}
+                  tabIndex={-1}
+                  className="text-sm font-bold focus:outline-none"
+                >
+                  How can we help?
+                </h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {activeGuide
+                    ? "Follow the steps for your order or custom inquiry."
+                    : "Choose an ordering guide or chat with our assistant."}
                 </p>
-                
-                {/* Pathway A */}
-                <div className="bg-[var(--surface-alt)] hover:bg-[var(--surface)] p-3.5 border border-[var(--border)] hover:border-[var(--accent)] rounded-lg transition-all duration-200 group">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Layers className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                    <h4 className="font-bold text-sm text-[var(--text)] group-hover:text-[var(--primary)] transition-colors">
-                      Standard Order Process
-                    </h4>
-                  </div>
-                  <p className="text-[var(--text-muted)] text-[11px] leading-relaxed">
-                    Learn how to choose catalog designs, configure localized delivery specs, attach reference files, verify line-item adjustments, and converse with creators.
-                  </p>
-                  <button
-                    onClick={() => startPipeline("order")}
-                    className="flex items-center justify-center gap-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] mt-3 py-1.5 rounded-md font-bold text-[var(--primary-foreground)] text-xs transition w-full"
-                  >
-                    <span>Launch Order Guide</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* Pathway B */}
-                <div className="bg-[var(--surface)] p-3.5 border border-[var(--border)] hover:border-[var(--accent)] rounded-lg transition-all duration-200 group">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Info className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                    <h4 className="font-bold text-sm text-[var(--text)] group-hover:text-[var(--primary)] transition-colors">
-                      Custom Blueprint Inquiries
-                    </h4>
-                  </div>
-                  <p className="text-[var(--text-muted)] text-[11px] leading-relaxed">
-                    Have unique industrial ideas or architectural dimensions? Discover how to upload technical blueprints, adjust custom statements, and trigger direct active order conversion.
-                  </p>
-                  <button
-                    onClick={() => startPipeline("inquiry")}
-                    className="flex items-center justify-center gap-1.5 bg-[var(--surface)] hover:bg-[var(--surface-alt)] border border-[var(--border)] hover:border-[var(--accent)] mt-3 py-1.5 rounded-md font-bold text-[var(--primary)] text-xs transition-all w-full"
-                  >
-                    <span>Explore Blueprint Inquiries</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {/* TRACK TRACKER QUICK INFO FOOTNOTE */}
-                <div className="flex items-start gap-3 bg-[var(--surface-alt)] border border-[var(--border)] p-3 rounded-lg">
-                  <div className="p-2 bg-[var(--surface)] border border-[var(--border)] rounded-md text-[var(--primary)] shrink-0">
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <h5 className="font-bold text-[11px] text-[var(--text)] uppercase font-mono tracking-wide">Track Active Projects</h5>
-                    <p className="mt-0.5 text-[var(--text-muted)] text-[11px] leading-relaxed">
-                      You can manage your file uploads, execute milestone balances, and open real-time workshop discussions by utilizing your dashboard matrix views.
-                    </p>
-                  </div>
-                </div>
               </div>
-            ) : (
-              /* LIVE PIPELINE ACTIVE VIEWPORT */
-              <div className="mt-3.5">
-                <div className="flex justify-between items-center mb-3">
-                  <span className="bg-[var(--surface-alt)] border border-[var(--border)] px-2 py-0.5 rounded text-[var(--primary)] font-mono text-[9px] font-bold uppercase tracking-wider">
-                    Stage {activeStep + 1} of {currentSteps.length}
-                  </span>
+            </div>
+            <button
+              type="button"
+              onClick={closeWidget}
+              aria-label="Close help panel"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--surface)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+            {activeGuide === null ? (
+              <div className="space-y-3">
+                <article className="rounded-xl border border-[var(--primary)] bg-[var(--surface-alt)] p-3.5 sm:p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--primary)]">
+                      <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-semibold">Ask our AI assistant</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                        Ask general questions about furniture, materials, or pricing. To share photos or discuss a specific order or inquiry, use its Message workshop chat.
+                      </p>
+                    </div>
+                  </div>
                   <button
-                    onClick={() => { setActivePipeline(null); setActiveStep(0); }}
-                    className="flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)] font-mono text-[10px] font-bold uppercase tracking-wide transition-colors"
+                    type="button"
+                    onClick={() => {
+                      closeWidget();
+                      window.dispatchEvent(new Event("woodforge:open-chat"));
+                    }}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2.5 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
                   >
-                    <Undo2 className="w-3 h-3" /> Reset
+                    <span>Ask the assistant</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
+                </article>
+
+                <p className="px-1 text-xs font-semibold text-[var(--text-muted)]">
+                  Or follow a step-by-step guide
+                </p>
+                {(Object.entries(GUIDE_PATHS) as [GuideType, GuidePath][]).map(
+                  ([guideType, guide]) => {
+                    const Icon = guide.icon;
+                    return (
+                      <article
+                        key={guideType}
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition hover:border-[var(--accent)] sm:p-4"
+                      >
+                        <div className="flex items-start gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-alt)] text-[var(--primary)]">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm font-semibold">{guide.title}</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                              {guide.description}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          ref={guideType === "order" ? firstGuideButtonRef : undefined}
+                          type="button"
+                          onClick={() => startGuide(guideType)}
+                          aria-label={`View ${guide.title.toLowerCase()} steps`}
+                          className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2.5 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
+                        >
+                          <span>View steps</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </article>
+                    );
+                  }
+                )}
+
+                <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-3 text-xs leading-relaxed text-[var(--text-muted)]">
+                  Product prices are starting estimates. The workshop confirms the full
+                  price before you pay a deposit, and production begins after payment is
+                  confirmed. Track updates on your Orders or Inquiries page.
+                </p>
+              </div>
+            ) : selectedGuide && selectedStep ? (
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={showGuideSelector}
+                    className="text-xs font-semibold text-[var(--primary)] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  >
+                    Choose a different path
+                  </button>
+                  <span
+                    className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]"
+                    aria-live="polite"
+                  >
+                    Step {activeStep + 1} of {selectedGuide.steps.length}
+                  </span>
                 </div>
 
-                {/* STEPPER METRIC PROGRESS BAR BAR LINK */}
-                <div className="flex items-center gap-1.5 mb-4 px-0.5">
-                  {currentSteps.map((_, idx) => (
-                    <button 
-                      key={idx}
-                      onClick={() => setActiveStep(idx)}
-                      className={`h-1 rounded-full transition-all duration-300 flex-1 relative ${
-                        idx === activeStep 
-                          ? "bg-[var(--primary)] shadow-[0_0_6px_var(--primary)]" 
-                          : idx < activeStep 
-                          ? "bg-[var(--primary)]/30" 
+                <div
+                  className="mt-3 flex gap-1.5"
+                  aria-hidden="true"
+                >
+                  {selectedGuide.steps.map((step, index) => (
+                    <span
+                      key={step.title}
+                      className={`h-1.5 flex-1 rounded-full ${
+                        index <= activeStep
+                          ? "bg-[var(--primary)]"
                           : "bg-[var(--border)]"
                       }`}
-                      title={`Jump to Step ${idx + 1}`}
                     />
                   ))}
                 </div>
 
-                {/* STATIC DISPLACEMENT BOX - LOCKS COMPACT VISUAL DIMENSIONS */}
-                <div className="bg-[var(--surface-alt)] border border-[var(--border)] rounded-lg p-3.5 min-h-[144px] flex flex-col justify-start">
-                  <h4 className="font-bold text-[var(--text)] text-sm tracking-tight">
-                    {currentSteps[activeStep]?.title}
-                  </h4>
-                  <p className="mt-2 text-[var(--text-muted)] text-xs leading-relaxed font-medium">
-                    {currentSteps[activeStep]?.desc}
-                  </p>
-                </div>
+                <nav
+                  aria-label={`${selectedGuide.title} steps`}
+                  className="mt-3 flex items-center justify-between gap-1"
+                >
+                  {selectedGuide.steps.map((step, index) => (
+                    <button
+                      key={step.title}
+                      type="button"
+                      onClick={() => setActiveStep(index)}
+                      aria-label={`Step ${index + 1}: ${step.title}`}
+                      aria-current={index === activeStep ? "step" : undefined}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                        index === activeStep
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]"
+                          : index < activeStep
+                            ? "border-[var(--primary)]/30 bg-[var(--surface-alt)] text-[var(--primary)]"
+                            : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--accent)]"
+                      }`}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
+                </nav>
 
-                {/* BOTTOM DUAL-DIRECTION NAVIGATION CONTROL PANEL */}
-                <div className="flex items-center justify-between gap-2.5 mt-4 pt-3 border-[var(--border)] border-t">
-                  <button
-                    onClick={handlePrev}
-                    disabled={activeStep === 0}
-                    className={`flex items-center justify-center gap-1 h-8 px-3 rounded-md font-bold text-xs transition-all ${
-                      activeStep === 0 
-                        ? "opacity-50 cursor-not-allowed text-[var(--text-muted)] border border-transparent" 
-                        : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]"
-                    }`}
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Prev</span>
-                  </button>
-
-                  <button
-                    onClick={handleNext}
-                    className="flex items-center justify-center gap-1 bg-[var(--primary)] hover:bg-[var(--primary-hover)] h-8 px-4 rounded-md font-bold text-[var(--primary-foreground)] text-xs transition-all shadow-md"
-                  >
-                    <span>
-                      {activeStep === currentSteps.length - 1 ? "Complete Guide" : "Next Stage"}
+                <section
+                  className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--primary)]">
+                      {ActiveStepIcon && (
+                        <ActiveStepIcon className="h-5 w-5" aria-hidden="true" />
+                      )}
                     </span>
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--primary)]">
+                        {selectedGuide.title}
+                      </p>
+                      <h3
+                        ref={activeStepHeadingRef}
+                        tabIndex={-1}
+                        className="mt-1 text-sm font-bold leading-snug focus:outline-none"
+                      >
+                        {selectedStep.title}
+                      </h3>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-[var(--text-muted)]">
+                    {selectedStep.description}
+                  </p>
+                </section>
+
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveStep((step) => Math.max(step - 1, 0))}
+                    disabled={activeStep === 0}
+                    className="flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-alt)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    className="flex items-center gap-1 rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
+                  >
+                    {activeStep === selectedGuide.steps.length - 1 ? "Done" : "Next"}
+                    {activeStep !== selectedGuide.steps.length - 1 && (
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
                   </button>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
-        </div>
-      )}
-    </>
+      </section>
+    </>,
+    document.body
   );
 }

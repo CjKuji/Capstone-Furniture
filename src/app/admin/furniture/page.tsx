@@ -134,136 +134,151 @@ export default function AdminFurniture() {
 
   const statusBadge = (s: string) => {
     const map: Record<string, string> = {
-      published: "bg-emerald-400/10 text-emerald-400",
-      draft: "bg-yellow-400/10 text-yellow-400",
-      archived: "bg-white/5 text-white/30",
+      published: "bg-[#E4EFE7] text-[#35613B] ring-1 ring-inset ring-[#35613B]/15",
+      draft: "bg-[#F8EEDB] text-[#825400] ring-1 ring-inset ring-[#B78245]/20",
+      archived: "bg-[var(--surface-alt)] text-[var(--text-muted)] ring-1 ring-inset ring-[var(--border)]",
     };
-    return map[s] ?? "bg-white/5 text-white/30";
+    return map[s] ?? "bg-[var(--surface-alt)] text-[var(--text-muted)] ring-1 ring-inset ring-[var(--border)]";
   };
 
   return (
-    <main className="min-h-screen bg-[#0F0A06] text-white p-4 sm:p-6 space-y-4 sm:space-y-5">
+    <main className="admin-furniture min-h-screen space-y-6 p-4 text-[var(--text)] sm:space-y-7 sm:p-6 lg:p-8">
       {/* HEADER */}
-      <div className="flex flex-col gap-3 border-b border-white/5 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Furniture Inventory</h1>
-          <p className="text-sm text-white/40">Manage AR-ready furniture assets</p>
+      <header className="flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--primary)]/15 bg-[var(--primary)]/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--primary)]">
+            <Box size={12} />
+            Catalog management
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Furniture inventory</h1>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">Manage product details, pricing, and AR-ready assets.</p>
+          </div>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="flex items-center justify-center gap-2 bg-[#D4A97A] text-[#1C1209] px-4 py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition-opacity sm:justify-start"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:justify-start"
         >
           <Plus size={16} />
-          Add Furniture
+          Add furniture
         </button>
-      </div>
+      </header>
 
       {/* FILTERS */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
-        <div className="flex items-center gap-2 bg-[#1A120C] border border-[#D4A97A]/20 rounded-xl px-4 py-2.5 flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-[#D4A97A]/50 shrink-0" />
+      <section aria-label="Filter furniture inventory" className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-sm sm:p-4 lg:flex-row lg:flex-wrap">
+        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2.5 transition focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/10 lg:min-w-[220px]">
+          <Search className="h-4 w-4 shrink-0 text-[var(--primary)]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name or category…"
-            className="flex-1 bg-transparent outline-none text-sm text-white/90 placeholder:text-[#D4A97A]/30"
+            aria-label="Search furniture by name or category"
+            className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]/75"
           />
-        </div>
+        </label>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-nowrap">
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="bg-[#1A120C] border border-[#D4A97A]/20 rounded-xl px-3 py-2.5 text-sm text-white/90 outline-none cursor-pointer"
+            aria-label="Filter by category"
+            className="min-h-11 cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-3.5 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
           >
-            <option value="" className="bg-[#1A120C] text-white/90">All Categories</option>
+            <option value="">All categories</option>
             {categories.map((c) => (
-              <option key={c.id} value={c.id} className="bg-[#1A120C] text-white/90">{c.name}</option>
+              <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          <span className="flex items-center justify-start text-xs text-[#D4A97A]/60 px-1 shrink-0 sm:justify-center">
-            {filteredFurniture.length} item{filteredFurniture.length !== 1 ? "s" : ""}
+          <span className="inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-[var(--primary)]/5 px-3 text-xs font-semibold tabular-nums text-[var(--primary)] sm:self-auto">
+            {filteredFurniture.length} {filteredFurniture.length === 1 ? "item" : "items"}
           </span>
         </div>
-      </div>
+      </section>
 
       {/* TABLE / CARDS */}
       {loading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-14 rounded-xl bg-white/5 border border-white/10 animate-pulse" />
+            <div key={i} className="h-16 animate-pulse rounded-xl border border-[var(--border)] bg-[var(--surface)]" />
           ))}
         </div>
       ) : filteredFurniture.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <Box className="w-10 h-10 text-white/20 mb-3" />
-          <p className="text-white/40 text-sm">No furniture found</p>
-          <p className="text-white/20 text-xs mt-1">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-5 py-16 text-center">
+          <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-[var(--surface-alt)] text-[var(--primary)]">
+            <Box className="h-6 w-6" />
+          </span>
+          <p className="text-sm font-semibold">No furniture found</p>
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--text-muted)]">
             {search.trim() || filterCategory
               ? "Try adjusting your filters"
               : "Add your first furniture item to get started"}
           </p>
+          {!search.trim() && !filterCategory && (
+            <button type="button" onClick={openCreate} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)]">
+              <Plus size={14} /> Add furniture
+            </button>
+          )}
         </div>
       ) : (
         <>
-          <div className="hidden rounded-2xl border border-white/10 overflow-hidden md:block">
+          <div className="admin-furniture-table hidden overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm md:block">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/10 bg-white/[0.03] text-white/40 font-medium text-xs uppercase tracking-wider">
+                <tr className="border-b border-[var(--border)] bg-[var(--surface-alt)] text-left text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="text-left px-4 py-3">
-                    <button onClick={() => toggleSort("name")} className="hover:text-white transition flex items-center gap-1">
+                    <button onClick={() => toggleSort("name")} className="flex items-center gap-1 transition hover:text-[var(--primary)]">
                       Name <SortIcon k="name" />
                     </button>
                   </th>
                   <th className="text-left px-4 py-3 hidden sm:table-cell">Category</th>
                   <th className="text-left px-4 py-3 hidden md:table-cell">Dimensions</th>
                   <th className="text-left px-4 py-3">
-                    <button onClick={() => toggleSort("base_price")} className="hover:text-white transition flex items-center gap-1">
+                    <button onClick={() => toggleSort("base_price")} className="flex items-center gap-1 transition hover:text-[var(--primary)]">
                       Price <SortIcon k="base_price" />
                     </button>
                   </th>
                   <th className="text-left px-4 py-3">Status</th>
                   <th className="text-left px-4 py-3 hidden lg:table-cell">
-                    <button onClick={() => toggleSort("created_at")} className="hover:text-white transition flex items-center gap-1">
+                    <button onClick={() => toggleSort("created_at")} className="flex items-center gap-1 transition hover:text-[var(--primary)]">
                       Added <SortIcon k="created_at" />
                     </button>
                   </th>
                   <th className="px-4 py-3 w-16" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-[var(--border)]">
                 {filteredFurniture.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/[0.02] transition group">
+                  <tr key={item.id} className="group transition hover:bg-[var(--surface-alt)]/70">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {item.images?.[0]?.image_url ? (
                           <img
                             src={item.images[0].image_url}
                             alt={item.name}
-                            className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0"
+                            className="h-10 w-10 shrink-0 rounded-lg border border-[var(--border)] object-cover"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-lg bg-white/5 border border-white/10 shrink-0 flex items-center justify-center">
-                            <Box size={14} className="text-white/20" />
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-alt)]">
+                            <Box size={14} className="text-[var(--text-muted)]" />
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="text-white font-medium truncate max-w-[180px]">{item.name}</p>
+                          <p className="max-w-[180px] truncate font-semibold text-[var(--text)]">{item.name}</p>
                           {item.variants?.length > 0 && (
-                            <p className="text-[11px] text-white/30">{item.variants.length} variant{item.variants.length !== 1 ? "s" : ""}</p>
+                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">{item.variants.length} variant{item.variants.length !== 1 ? "s" : ""}</p>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-white/50 hidden sm:table-cell">
-                      {item.category?.name ?? <span className="text-white/20">—</span>}
+                    <td className="hidden px-4 py-3 text-[var(--text-muted)] sm:table-cell">
+                      {item.category?.name ?? <span>—</span>}
                     </td>
-                    <td className="px-4 py-3 text-white/40 text-xs hidden md:table-cell whitespace-nowrap">
+                    <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--text-muted)] md:table-cell">
                       {item.width_cm && item.depth_cm && item.height_cm
                         ? `${item.width_cm}×${item.depth_cm}×${item.height_cm} cm`
-                        : <span className="text-white/20">—</span>}
+                        : <span>—</span>}
                     </td>
-                    <td className="px-4 py-3 text-white font-medium whitespace-nowrap">
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-[var(--text)]">
                       ₱{item.base_price.toLocaleString()}
                     </td>
                     <td className="px-4 py-3">
@@ -271,14 +286,14 @@ export default function AdminFurniture() {
                         {item.publish_status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-white/30 text-xs hidden lg:table-cell whitespace-nowrap">
+                    <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--text-muted)] lg:table-cell">
                       {new Date(item.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1 justify-end">
                         <button
                           onClick={() => openEdit(item)}
-                          className="p-1.5 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition"
+                          className="rounded-lg p-2 text-[var(--text-muted)] transition hover:bg-[var(--surface-alt)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                           title="Edit"
                           aria-label={`Edit ${item.name}`}
                         >
@@ -286,7 +301,7 @@ export default function AdminFurniture() {
                         </button>
                         <button
                           onClick={() => openDeleteConfirm(item)}
-                          className="p-1.5 rounded-lg hover:bg-red-950/40 text-white/60 hover:text-red-400 transition"
+                          className="rounded-lg p-2 text-[var(--text-muted)] transition hover:bg-[var(--danger-tint)] hover:text-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                           title="Delete"
                           aria-label={`Delete ${item.name}`}
                         >
@@ -302,24 +317,24 @@ export default function AdminFurniture() {
 
           <div className="space-y-3 md:hidden">
             {filteredFurniture.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 shadow-sm">
+              <div key={item.id} className="admin-furniture-mobile-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {item.images?.[0]?.image_url ? (
                       <img
                         src={item.images[0].image_url}
                         alt={item.name}
-                        className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                        className="h-12 w-12 shrink-0 rounded-xl border border-[var(--border)] object-cover"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 shrink-0 flex items-center justify-center">
-                        <Box size={15} className="text-white/20" />
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-alt)]">
+                        <Box size={15} className="text-[var(--text-muted)]" />
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="text-white font-medium truncate">{item.name}</p>
-                      <p className="text-xs text-white/40 truncate">{item.category?.name ?? "Uncategorized"}</p>
-                      <p className="mt-1 text-[11px] text-white/40">
+                      <p className="truncate font-semibold text-[var(--text)]">{item.name}</p>
+                      <p className="truncate text-xs text-[var(--text-muted)]">{item.category?.name ?? "Uncategorized"}</p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
                         {item.width_cm && item.depth_cm && item.height_cm
                           ? `${item.width_cm}×${item.depth_cm}×${item.height_cm} cm`
                           : "Dimensions pending"}
@@ -333,19 +348,21 @@ export default function AdminFurniture() {
 
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs uppercase tracking-[0.2em] text-white/25">Price</p>
-                    <p className="text-sm font-semibold text-[#D4A97A]">₱{item.base_price.toLocaleString()}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Price</p>
+                    <p className="text-sm font-bold text-[var(--primary)]">₱{item.base_price.toLocaleString()}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => openEdit(item)}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-white/70 transition hover:bg-white/10 hover:text-white"
+                      className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2 text-[var(--text-muted)] transition hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                      aria-label={`Edit ${item.name}`}
                     >
                       <Pencil size={14} />
                     </button>
                     <button
                       onClick={() => openDeleteConfirm(item)}
-                      className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-red-400 transition hover:bg-red-500/20"
+                      className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[var(--danger)]/20 bg-[var(--danger-tint)] px-3 py-2 text-[var(--danger)] transition hover:border-[var(--danger)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                      aria-label={`Delete ${item.name}`}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -374,8 +391,8 @@ export default function AdminFurniture() {
       />
 
       {saving && (
-        <div className="fixed bottom-4 right-4 z-[99999] bg-black/90 border border-white/10 text-white text-xs px-4 py-2 rounded-lg shadow-xl">
-          Saving changes…
+        <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-[99999] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs font-medium text-[var(--text)] shadow-lg">
+          Saving furniture changes…
         </div>
       )}
     </main>

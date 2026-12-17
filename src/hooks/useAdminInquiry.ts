@@ -45,7 +45,17 @@ export interface AdminInquiryItem {
   inquiry_id: string;
   title: string | null;
   description: string;
+  furniture_type?: string | null;
+  material_preference?: string | null;
+  color_preference?: string | null;
+  finish_preference?: string | null;
+  intended_use?: string | null;
   quantity: number;
+  dimension_length: number | null;
+  dimension_width: number | null;
+  dimension_height: number | null;
+  dimension_unit: "cm" | "in" | null;
+  dimensions_unknown: boolean;
   created_at: string;
   updated_at?: string;
   inquiry_images: AdminInquiryImage[];
@@ -78,8 +88,10 @@ export interface AdminInquiryComposite {
   conversations: AdminInquiryConversation[];
   final_total_price?: number | null;
   charge_status?: string | null;
-  shipping_address?: string | null;
+  budget_preference?: string | null;
+  desired_completion_date?: string | null;
   inquiry_reference_code?: string | null;
+  shipping_address?: string | null;
 }
 
 // Helper to normalize backend statuses to the UI matrix schema
@@ -127,6 +139,9 @@ export function useAdminInquiries(options?: FetchInquiriesOptions): UseQueryResu
           raw_status: inquiry.status ?? "requested",
           final_total_price: inquiry.final_total_price ?? null,
           charge_status: inquiry.charge_status ?? null,
+          budget_preference: inquiry.budget_preference ?? null,
+          desired_completion_date: inquiry.desired_completion_date ?? null,
+          inquiry_reference_code: inquiry.inquiry_reference_code ?? null,
           profiles: profileData,
           inquiry_items: (inquiry.inquiry_items ?? []).map((item: any) => ({
             ...item,

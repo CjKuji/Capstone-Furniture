@@ -18,6 +18,9 @@ export default function CatalogPage() {
   const [maxPrice, setMaxPrice] = useState<number | "">("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const hasInvalidPriceRange =
+    minPrice !== "" && maxPrice !== "" && minPrice > maxPrice;
+
   const categories = useMemo(() => {
     const set = new Set<string>();
     furniture.forEach((item) => {
@@ -28,8 +31,10 @@ export default function CatalogPage() {
   }, [furniture]);
 
   const filtered = useMemo(() => {
+    if (hasInvalidPriceRange) return [];
+
     return furniture.filter((item) => {
-      const term = search.toLowerCase();
+      const term = search.trim().toLowerCase();
       const matchesSearch =
         item.name.toLowerCase().includes(term) ||
         (item.description?.toLowerCase().includes(term) ?? false);
@@ -40,10 +45,23 @@ export default function CatalogPage() {
       const matchesMax = maxPrice === "" || price <= Number(maxPrice);
       return matchesSearch && matchesCategory && matchesMin && matchesMax;
     });
-  }, [furniture, search, category, minPrice, maxPrice]);
+  }, [furniture, search, category, minPrice, maxPrice, hasInvalidPriceRange]);
 
-  const hasActiveFilters =
-    search !== "" || category !== "all" || minPrice !== "" || maxPrice !== "";
+  const activeFilters = [
+    ...(search.trim()
+      ? [{ key: "search", label: `Search: ${search.trim()}`, onClear: () => setSearch("") }]
+      : []),
+    ...(category !== "all"
+      ? [{ key: "category", label: category, onClear: () => setCategory("all") }]
+      : []),
+    ...(minPrice !== ""
+      ? [{ key: "minPrice", label: `From ₱${minPrice.toLocaleString()}`, onClear: () => setMinPrice("") }]
+      : []),
+    ...(maxPrice !== ""
+      ? [{ key: "maxPrice", label: `Up to ₱${maxPrice.toLocaleString()}`, onClear: () => setMaxPrice("") }]
+      : []),
+  ];
+  const hasActiveFilters = activeFilters.length > 0;
 
   const clearFilters = () => {
     setSearch("");
@@ -92,14 +110,22 @@ export default function CatalogPage() {
             {/* search */}
             <div className="flex flex-1 items-center gap-2 bg-white/[0.04] px-3 py-2 border border-white/10 focus-within:border-[#D4A97A]/40 rounded-lg transition">
               <Search className="w-4 h-4 text-white/30 shrink-0" />
+              <label htmlFor="catalog-search" className="sr-only">Search designs and materials</label>
               <input
+                id="catalog-search"
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search designs, materials…"
                 className="bg-transparent outline-none w-full text-white placeholder:text-white/25 text-sm"
               />
               {search && (
-                <button onClick={() => setSearch("")}>
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="shrink-0"
+                >
                   <X className="w-3.5 h-3.5 text-white/30 hover:text-white/60" />
                 </button>
               )}
@@ -107,7 +133,11 @@ export default function CatalogPage() {
 
             {/* filter toggle */}
             <button
+              type="button"
               onClick={() => setFiltersOpen((p) => !p)}
+              aria-expanded={filtersOpen}
+              aria-controls="catalog-price-filters"
+              aria-label={`Filters${hasActiveFilters ? `, ${activeFilters.length} active` : ""}`}
               className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm transition ${
                 filtersOpen
                   ? "border-[#D4A97A]/40 bg-[#D4A97A]/10 text-[#D4A97A]"
@@ -117,18 +147,22 @@ export default function CatalogPage() {
               <SlidersHorizontal className="w-4 h-4" />
               <span className="hidden sm:inline">Filters</span>
               {hasActiveFilters && (
-                <span className="flex justify-center items-center bg-[#D4A97A] rounded-full w-4 h-4 font-bold text-[#1C1209] text-[10px]">
-                  !
+                <span
+                  aria-label={`${activeFilters.length} active filters`}
+                  className="flex justify-center items-center bg-[#D4A97A] rounded-full min-w-4 h-4 px-1 font-bold text-[#1C1209] text-[10px]"
+                >
+                  {activeFilters.length}
                 </span>
               )}
             </button>
 
             {hasActiveFilters && (
               <button
+                type="button"
                 onClick={clearFilters}
                 className="text-white/30 hover:text-[#D4A97A] text-xs transition"
               >
-                Clear
+                Clear all
               </button>
             )}
           </div>
@@ -138,7 +172,9 @@ export default function CatalogPage() {
             {categories.map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setCategory(cat)}
+                aria-pressed={category === cat}
                 className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium capitalize transition ${
                   category === cat
                     ? "bg-[#D4A97A] text-[#1C1209]"
@@ -151,13 +187,21 @@ export default function CatalogPage() {
           </div>
 
           {/* expanded price filters */}
-          {filtersOpen && (
-            <div className="flex flex-wrap items-center gap-3 py-3 border-white/5 border-t">
+          <div
+            id="catalog-price-filters"
+            hidden={!filtersOpen}
+            className={`flex flex-wrap items-center gap-3 py-3 border-white/5 border-t ${filtersOpen ? "" : "hidden"}`}
+          >
               <span className="text-white/30 text-xs">Price range:</span>
               <div className="flex items-center gap-2 bg-white/[0.04] px-3 py-1.5 border border-white/10 rounded-lg">
                 <span className="text-white/30 text-xs">₱</span>
                 <input
+                  aria-label="Minimum price in Philippine pesos"
+                  aria-invalid={hasInvalidPriceRange}
+                  aria-describedby={hasInvalidPriceRange ? "catalog-price-range-error" : undefined}
                   type="number"
+                  min="0"
+                  step="1"
                   placeholder="Min"
                   value={minPrice}
                   onChange={(e) =>
@@ -170,7 +214,12 @@ export default function CatalogPage() {
               <div className="flex items-center gap-2 bg-white/[0.04] px-3 py-1.5 border border-white/10 rounded-lg">
                 <span className="text-white/30 text-xs">₱</span>
                 <input
+                  aria-label="Maximum price in Philippine pesos"
+                  aria-invalid={hasInvalidPriceRange}
+                  aria-describedby={hasInvalidPriceRange ? "catalog-price-range-error" : undefined}
                   type="number"
+                  min="0"
+                  step="1"
                   placeholder="Max"
                   value={maxPrice}
                   onChange={(e) =>
@@ -179,6 +228,40 @@ export default function CatalogPage() {
                   className="bg-transparent outline-none w-20 text-white placeholder:text-white/25 text-sm"
                 />
               </div>
+          </div>
+
+          {hasInvalidPriceRange && (
+            <p
+              id="catalog-price-range-error"
+              role="alert"
+              className="pb-3 text-xs text-amber-300"
+            >
+              Minimum price is higher than maximum. Lower the minimum or raise the maximum.
+            </p>
+          )}
+
+          {hasActiveFilters && (
+            <div
+              role="group"
+              aria-label="Active filters"
+              className="flex flex-wrap items-center gap-2 pb-3"
+            >
+              {activeFilters.map((filter) => (
+                <span
+                  key={filter.key}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#D4A97A]/25 bg-[#D4A97A]/10 px-2.5 py-1 text-[11px] text-[#E8C98A]"
+                >
+                  {filter.label}
+                  <button
+                    type="button"
+                    onClick={filter.onClear}
+                    aria-label={`Remove ${filter.label} filter`}
+                    className="rounded-full hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A97A]"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
             </div>
           )}
         </div>
@@ -239,13 +322,19 @@ export default function CatalogPage() {
             <div className="flex justify-center items-center bg-white/5 mb-4 rounded-2xl w-16 h-16">
               <Box className="w-7 h-7 text-white/20" />
             </div>
-            <p className="font-medium text-white/40 text-base">No designs match your filters</p>
-            <p className="mt-1 text-white/20 text-sm">Try adjusting your search or clearing filters</p>
+            <p className="font-medium text-white/40 text-base">
+              {hasInvalidPriceRange ? "Check your price range" : "No designs match your filters"}
+            </p>
+            <p className="mt-1 text-white/20 text-sm">
+              {hasInvalidPriceRange
+                ? "The minimum price must be less than or equal to the maximum."
+                : "Try adjusting your search or clearing filters"}
+            </p>
             <button
-              onClick={clearFilters}
+              onClick={hasInvalidPriceRange ? () => { setMinPrice(""); setMaxPrice(""); } : clearFilters}
               className="mt-6 px-5 py-2 border border-white/10 hover:border-[#D4A97A]/40 rounded-full text-white/40 hover:text-[#D4A97A] text-sm transition"
             >
-              Clear all filters
+              {hasInvalidPriceRange ? "Clear price range" : "Clear all filters"}
             </button>
           </div>
         )}

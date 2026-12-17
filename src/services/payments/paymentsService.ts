@@ -55,23 +55,29 @@ export async function createPayment({
   if (orderId) {
     const { data: order, error: orderError } = await supabaseAdmin
       .from("orders")
-      .select("id, final_total_price, quote_total_price")
+      .select("id, charge_status, final_total_price, quote_total_price")
       .eq("id", orderId)
       .single();
 
     if (orderError || !order) throw new Error("Order not found");
+    if (order.charge_status !== "accepted") {
+      throw new Error("Order price must be confirmed before checkout");
+    }
     total = Number(order.final_total_price ?? order.quote_total_price ?? 0);
   } else {
     // FIX: Swapped out 'total_price' column definition for 'final_total_price' matching database updates
     const { data: inquiry, error: inquiryError } = await supabaseAdmin
       .from("inquiries")
-      .select("id, final_total_price")
+      .select("id, charge_status, final_total_price")
       .eq("id", inquiryId!)
       .single();
 
     if (inquiryError || !inquiry) {
       console.error("Supabase Inquiry Database Query Error Trace:", inquiryError);
       throw new Error("Inquiry not found");
+    }
+    if (inquiry.charge_status !== "accepted") {
+      throw new Error("Inquiry price must be confirmed before checkout");
     }
     
     total = Number((inquiry as any).final_total_price ?? 0);

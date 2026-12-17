@@ -20,8 +20,20 @@ export type CustomInquiryStatus =
 export interface CreateInquiryItemInput {
   title?: string | null;
   description: string;
+  furniture_type: string;
+  material_preference: string | null;
+  color_preference: string | null;
+  finish_preference: string | null;
+  intended_use: string | null;
   image_urls: string[]; 
   quantity?: number;
+  dimensions: {
+    length: number | null;
+    width: number | null;
+    height: number | null;
+    unit: "cm" | "in";
+    unknown: boolean;
+  };
 }
 
 export interface CreateInquiryPayload {
@@ -29,6 +41,8 @@ export interface CreateInquiryPayload {
   phone_number?: string | null;
   delivery_address?: string | null;
   pickup_location?: string | null;
+  budget_preference?: string | null;
+  desired_completion_date?: string | null;
   items: CreateInquiryItemInput[];
 }
 
@@ -62,13 +76,25 @@ interface InsertInquiryRow {
   pickup_location: string | null;
   status: 'requested';
   inquiry_reference_code: string;
+  budget_preference: string | null;
+  desired_completion_date: string | null;
 }
 
 interface InsertInquiryItemRow {
   inquiry_id: string;
   title: string | null;
   description: string;
+  furniture_type: string;
+  material_preference: string | null;
+  color_preference: string | null;
+  finish_preference: string | null;
+  intended_use: string | null;
   quantity: number;
+  dimension_length: number | null;
+  dimension_width: number | null;
+  dimension_height: number | null;
+  dimension_unit: "cm" | "in";
+  dimensions_unknown: boolean;
 }
 
 interface InsertInquiryImageRow {
@@ -136,6 +162,8 @@ export const inquiryService = {
       pickup_location: parentDetails.delivery_method === 'pickup' ? (parentDetails.pickup_location ?? null) : null,
       status: 'requested',
       inquiry_reference_code,
+      budget_preference: parentDetails.budget_preference ?? null,
+      desired_completion_date: parentDetails.desired_completion_date ?? null,
     };
 
     const { data: parentRecord, error: parentError } = await supabase
@@ -156,7 +184,17 @@ export const inquiryService = {
         inquiry_id: assignedInquiryId,
         title: item.title ?? null,
         description: item.description,
+        furniture_type: item.furniture_type,
+        material_preference: item.material_preference,
+        color_preference: item.color_preference,
+        finish_preference: item.finish_preference,
+        intended_use: item.intended_use,
         quantity: Math.max(1, item.quantity ?? 1),
+        dimension_length: item.dimensions.length,
+        dimension_width: item.dimensions.width,
+        dimension_height: item.dimensions.height,
+        dimension_unit: item.dimensions.unit,
+        dimensions_unknown: item.dimensions.unknown,
       }));
 
       const { data: insertedItems, error: itemsError } = await supabase
@@ -214,6 +252,7 @@ export const inquiryService = {
       return {
         success: true,
         inquiryId: assignedInquiryId,
+        inquiryReferenceCode: parentRecord.inquiry_reference_code,
         itemsCount: insertedItems.length,
         imagesCount: imageRowsToInsert.length
       };

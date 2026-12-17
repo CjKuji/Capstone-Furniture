@@ -34,6 +34,9 @@ export async function getMyOrders(): Promise<Order[]> {
       phone_number,
       delivery_address,
       pickup_location,
+      production_started_at,
+      estimated_handoff_from,
+      estimated_handoff_to,
       delivery_notes,
       admin_notes,
 
@@ -109,6 +112,9 @@ export async function getMyOrderById(orderId: string): Promise<Order> {
       phone_number,
       delivery_address,
       pickup_location,
+      production_started_at,
+      estimated_handoff_from,
+      estimated_handoff_to,
       delivery_notes,
       admin_notes,
 
@@ -188,6 +194,9 @@ export async function getAdminOrders(): Promise<OrderAdmin[]> {
       phone_number,
       delivery_address,
       pickup_location,
+      production_started_at,
+      estimated_handoff_from,
+      estimated_handoff_to,
       delivery_notes,
       admin_notes,
 
@@ -286,6 +295,9 @@ export async function getAdminOrderById(
       phone_number,
       delivery_address,
       pickup_location,
+      production_started_at,
+      estimated_handoff_from,
+      estimated_handoff_to,
       delivery_notes,
       admin_notes,
 

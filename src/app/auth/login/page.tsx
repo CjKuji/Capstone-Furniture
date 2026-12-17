@@ -68,58 +68,58 @@ export default function Login() {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[#060403] select-none">
+    <main className="flex min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--text)]">
 
       {/* ── LEFT BRANDING PANEL ── */}
-      <div className="hidden lg:flex w-1/2 flex-col justify-center px-12 xl:px-24 bg-[#0B0704] border-r border-[#2A1F14] relative overflow-hidden h-full">
-        <div className="absolute top-0 right-0 w-[1px] h-full bg-gradient-to-b from-transparent via-[#D4A97A]/20 to-transparent" />
+      <div className="relative hidden min-h-[100dvh] w-1/2 flex-col justify-center overflow-hidden border-r border-[var(--border)] bg-[var(--surface-alt)] px-12 lg:flex xl:px-24">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(201,138,75,0.14),transparent_55%),linear-gradient(135deg,rgba(255,253,249,0.55),transparent_65%)]" />
+        <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[var(--surface-caramel)]/45 blur-3xl" />
 
-        <div className="max-w-lg">
-          <p className="text-[10px] font-black tracking-[0.3em] text-[#7A5C3A] uppercase mb-3">
-            Architectural Studio
+        <div className="relative max-w-lg">
+          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.3em] text-[var(--primary)]">
+            Furniture for your home
           </p>
-          <h1 className="text-3xl xl:text-4xl font-bold text-white tracking-tight mb-6">
-            FurniCraft
+          <h1 className="mb-6 font-[var(--font-heading)] text-4xl font-bold tracking-tight text-[var(--text)] xl:text-5xl">
+            WoodForge
           </h1>
 
-          <p className="text-white/60 text-sm leading-relaxed mb-10 xl:mb-12">
-            A premium immersive furniture experience — meticulously design, modify structural compositions,
-            and observe 3D dimensional scale variants in real-time before staging execution.
+          <p className="mb-10 text-sm leading-relaxed text-[var(--text-muted)] xl:mb-12">
+            Browse furniture, customize your design, and preview it in 3D.
           </p>
 
           <div className="space-y-5 xl:space-y-6">
             <div className="flex gap-3 xl:gap-4 items-start">
-              <span className="text-sm mt-0.5 text-[#D4A97A]">✧</span>
+              <span className="mt-0.5 text-sm text-[var(--primary)]">✧</span>
               <div>
-                <h3 className="font-semibold text-white tracking-wide uppercase text-[11px] tracking-[0.12em] mb-1">
-                  Customize Everything
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)]">
+                  Customize your furniture
                 </h3>
-                <p className="text-xs text-white/40 leading-relaxed">
-                  Iterate across rare textures, physical dimensions, custom hardware components, and lacquer finishes.
+                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                  Choose the dimensions, finishes, and details you want.
                 </p>
               </div>
             </div>
 
             <div className="flex gap-3 xl:gap-4 items-start">
-              <span className="text-sm mt-0.5 text-[#D4A97A]">✧</span>
+              <span className="mt-0.5 text-sm text-[var(--primary)]">✧</span>
               <div>
-                <h3 className="font-semibold text-white tracking-wide uppercase text-[11px] tracking-[0.12em] mb-1">
-                  Volumetric 3D Verification
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)]">
+                  Preview in 3D
                 </h3>
-                <p className="text-xs text-white/40 leading-relaxed">
-                  Verify authentic depth metrics, spatial dynamic scaling, and environmental styling profiles.
+                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                  Preview your design before placing an order.
                 </p>
               </div>
             </div>
 
             <div className="flex gap-3 xl:gap-4 items-start">
-              <span className="text-sm mt-0.5 text-[#D4A97A]">✧</span>
+              <span className="mt-0.5 text-sm text-[var(--primary)]">✧</span>
               <div>
-                <h3 className="font-semibold text-white tracking-wide uppercase text-[11px] tracking-[0.12em] mb-1">
-                  Logistical Streams
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)]">
+                  Track your order
                 </h3>
-                <p className="text-xs text-white/40 leading-relaxed">
-                  Real-time pipeline transparency from initial workshop crafting directly to premium courier assembly.
+                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                  Check your order status and delivery updates.
                 </p>
               </div>
             </div>
@@ -128,24 +128,24 @@ export default function Login() {
       </div>
 
       {/* ── RIGHT ENTRY FORM SIDE ── */}
-      <div className="flex w-full lg:w-1/2 items-center justify-center px-4 sm:px-6 lg:px-8 h-full">
-        <div className="w-full max-w-sm sm:max-w-md bg-[#0E0A06] border border-[#2A1F14] rounded-2xl p-5 sm:p-6 md:p-8 shadow-[0_24px_64px_rgba(0,0,0,0.5)] relative overflow-hidden flex flex-col justify-between max-h-[95vh]">
-          <div className="absolute top-0 left-0 h-[2px] w-full bg-gradient-to-r from-transparent via-[#D4A97A]/40 to-transparent" />
+      <div className="flex min-h-[100dvh] w-full items-center justify-center px-4 py-8 sm:px-6 lg:w-1/2 lg:px-8">
+        <div className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-sm flex-col justify-between overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_24px_64px_rgba(59,40,27,0.12)] sm:max-w-md sm:p-6 md:p-8">
+          <div className="absolute left-0 top-0 h-[3px] w-full bg-gradient-to-r from-transparent via-[var(--accent)]/70 to-transparent" />
 
           <div>
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="mb-4 text-[10px] text-white/40 hover:text-[#D4A97A] transition self-start"
+              className="mb-4 self-start text-[10px] text-[var(--text-muted)] transition hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              ← Back to home
+              ← Home
             </button>
             <div className="mb-4 sm:mb-5">
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                Welcome back
+              <h2 className="text-xl font-bold tracking-tight text-[var(--text)] sm:text-2xl">
+                Sign in
               </h2>
-              <p className="text-xs text-white/40 mt-0.5">
-                Sign in to resume access to your configurations.
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Enter your email and password to continue.
               </p>
             </div>
           </div>
@@ -153,7 +153,7 @@ export default function Login() {
             {/* RESERVED CONTAINER FOR MAIN SYSTEM ERRORS */}
             <div className="min-h-[44px] mb-2 flex items-center">
               {error ? (
-                <div className="w-full rounded-xl border border-red-900/40 bg-red-950/20 px-4 py-2 text-xs text-red-400 flex gap-2 items-center">
+                <div role="alert" className="flex w-full items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-tint)] px-4 py-2 text-xs text-[var(--danger)]">
                   <span className="shrink-0 text-sm">⚠️</span>
                   <p className="truncate">{error}</p>
                 </div>
@@ -165,7 +165,7 @@ export default function Login() {
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-y-3 sm:gap-y-3">
               {/* EMAIL FIELD */}
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-black uppercase tracking-[0.18em] text-white/40">
+                <label className="block text-[10px] font-black uppercase tracking-[0.18em] text-[var(--text-muted)]">
                   Email Address
                 </label>
                 <input
@@ -175,21 +175,21 @@ export default function Login() {
                   })}
                   placeholder="you@example.com"
                   className={`
-                    w-full rounded-xl border px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-white
-                    outline-none transition placeholder:text-white/20 bg-[#060403]
-                    ${errors.email ? 'border-red-900/50 focus:border-red-500/40 focus:ring-1 focus:ring-red-500/10' : 'border-[#2A1F14] focus:border-[#D4A97A]/40 focus:ring-2 focus:ring-[#D4A97A]/10'}
+                    w-full rounded-xl border bg-[var(--surface-alt)] px-3 py-2.5 text-xs text-[var(--text)]
+                    outline-none transition placeholder:text-[var(--text-muted)]/70 sm:px-4 sm:py-3 sm:text-sm
+                    ${errors.email ? 'border-[var(--danger)] focus:ring-2 focus:ring-[var(--danger)]/20' : 'border-[var(--border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20'}
                   `}
                 />
                 <div className="min-h-[16px] flex items-center">
                   {errors.email && (
-                    <p className="text-[10px] text-red-400 tracking-wide pl-1">✕ {errors.email.message}</p>
+                    <p className="pl-1 text-[10px] tracking-wide text-[var(--danger)]" role="alert">✕ {errors.email.message}</p>
                   )}
                 </div>
               </div>
 
               {/* PASSWORD FIELD */}
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-black uppercase tracking-[0.18em] text-white/40">
+                <label className="block text-[10px] font-black uppercase tracking-[0.18em] text-[var(--text-muted)]">
                   Password
                 </label>
                 <div className="relative flex items-center">
@@ -198,24 +198,24 @@ export default function Login() {
                     {...register("password", {
                       required: "Password is required."
                     })}
-                    placeholder="Enter account access code"
+                    placeholder="Enter your password"
                     className={`
-                      w-full rounded-xl border pl-3 sm:pl-4 pr-11 py-2.5 sm:py-3 text-xs sm:text-sm text-white
-                      outline-none transition placeholder:text-white/20 bg-[#060403]
-                      ${errors.password ? 'border-red-900/50 focus:border-red-500/40 focus:ring-1 focus:ring-red-500/10' : 'border-[#2A1F14] focus:border-[#D4A97A]/40 focus:ring-2 focus:ring-[#D4A97A]/10'}
+                      w-full rounded-xl border bg-[var(--surface-alt)] py-2.5 pl-3 pr-11 text-xs text-[var(--text)]
+                      outline-none transition placeholder:text-[var(--text-muted)]/70 sm:py-3 sm:pl-4 sm:text-sm
+                      ${errors.password ? 'border-[var(--danger)] focus:ring-2 focus:ring-[var(--danger)]/20' : 'border-[var(--border)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20'}
                     `}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2 sm:right-3 p-1 rounded text-white/40 hover:text-white/70 transition text-[10px] sm:text-[11px] font-black tracking-wider uppercase select-none focus:outline-none"
+                    className="absolute right-2 rounded p-1 text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)] transition hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:right-3 sm:text-[11px]"
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
                 <div className="min-h-[16px] flex items-center">
                   {errors.password && (
-                    <p className="text-[10px] text-red-400 tracking-wide pl-1">✕ {errors.password.message}</p>
+                    <p className="pl-1 text-[10px] tracking-wide text-[var(--danger)]" role="alert">✕ {errors.password.message}</p>
                   )}
                 </div>
               </div>
@@ -225,27 +225,26 @@ export default function Login() {
                 type="submit"
                 disabled={loading}
                 className="
-                  w-full h-11 sm:h-12 rounded-xl text-[10px] sm:text-[11px] font-black uppercase tracking-[0.15em] transition mt-2
-                  bg-[#D4A97A] text-[#060403] hover:bg-[#E5BC8E] active:scale-[0.99] disabled:opacity-40
+                  mt-2 h-11 w-full rounded-xl bg-[var(--primary)] text-[10px] font-black uppercase tracking-[0.15em] text-[var(--primary-foreground)] shadow-[0_4px_12px_rgba(59,40,27,0.14)] transition hover:bg-[var(--primary-hover)] active:scale-[0.99] disabled:cursor-wait disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 sm:h-12 sm:text-[11px]
                 "
               >
-                {loading ? "Logging in..." : "Login"}
+                {loading ? "Signing in..." : "Sign in"}
               </button>
             </form>
 
 
-          <p className="mt-4 sm:mt-5 text-center text-xs sm:text-sm text-white/40">
+          <p className="mt-4 text-center text-xs text-[var(--text-muted)] sm:mt-5 sm:text-sm">
             {`Don't have an account?`}{" "}
-            <span
+            <button
+              type="button"
               onClick={() => router.push("/auth/register")}
-              className="cursor-pointer font-bold text-[#D4A97A] hover:text-[#E5BC8E] underline underline-offset-4 transition"
+              className="font-bold text-[var(--primary)] underline underline-offset-4 transition hover:text-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              Create one
-            </span>
+              Sign up
+            </button>
           </p>
         </div>
       </div>
-
-    </div>
+    </main>
   );
 }

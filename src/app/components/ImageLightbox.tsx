@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Move } from "lucide-react";
 
 interface ImageLightboxProps {
@@ -35,6 +35,32 @@ export default function ImageLightbox({
     setZoom(1);
     setPosition({ x: 0, y: 0 });
   }, [images.length]);
+
+  useEffect(() => {
+    if (!isOpen || images.length === 0) return;
+    setCurrentIndex(Math.min(Math.max(initialIndex, 0), images.length - 1));
+    setZoom(1);
+    setPosition({ x: 0, y: 0 });
+  }, [initialIndex, isOpen, images.length]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      } else if (event.key === "ArrowLeft" && images.length > 1) {
+        event.preventDefault();
+        goToPrevious();
+      } else if (event.key === "ArrowRight" && images.length > 1) {
+        event.preventDefault();
+        goToNext();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [goToNext, goToPrevious, images.length, isOpen, onClose]);
 
   const handleZoomIn = () => {
     setZoom((prev) => Math.min(prev + 0.5, 4));
@@ -86,8 +112,12 @@ export default function ImageLightbox({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${title} image viewer`}
+      tabIndex={-1}
       key={`lightbox-${initialIndex}-${isOpen}`}
-      className="fixed inset-0 z-[100] flex flex-col bg-black/95 backdrop-blur-md animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-[100000] flex flex-col bg-black/95 backdrop-blur-md animate-in fade-in duration-200 select-none"
       onClick={handleBackdropClick}
     >
       {/* Header Controls */}

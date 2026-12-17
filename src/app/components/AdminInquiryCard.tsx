@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState } from "react";
 import { 
   MessageSquare, 
   Layers, 
   User, 
   Truck, 
   MapPin, 
-  Package 
+  Package,
+  ChevronDown,
 } from "lucide-react";
 
 // Components & Modals
@@ -45,6 +46,12 @@ const getAdminInquiryMessage = (
 
   if (normalizedStatus === "cancelled") return "This inquiry has been cancelled.";
   if (normalizedStatus === "requested") return "New request received. Review specs and accept to start the design step.";
+  if (
+    normalizedPaymentStatus === "rejected" &&
+    ["ready_for_pickup", "ready_for_shipment", "in_transit", "shipped"].includes(normalizedStatus)
+  ) {
+    return "The latest payment was not verified. Follow up with the customer and collect the remaining balance before handoff or completion.";
+  }
   
   if (normalizedStatus === "under_review") {
     if (resolvedChargeStatus === "none" || !resolvedChargeStatus) {
@@ -57,6 +64,12 @@ const getAdminInquiryMessage = (
       return "Quote rejected. Review chat with client for required layout adjustments.";
     }
     if (resolvedChargeStatus === "accepted") {
+      if (normalizedPaymentStatus === "pending_verification") {
+        return "Payment is being verified. Review the submitted payment before starting production.";
+      }
+      if (normalizedPaymentStatus === "rejected") {
+        return "The latest payment was not verified. Ask the customer to retry before advancing the inquiry.";
+      }
       if (normalizedPaymentStatus === "partially_paid" || normalizedPaymentStatus === "fully_paid") {
         return "Quote approved and payment verified. Ready to send to production.";
       }
@@ -64,6 +77,13 @@ const getAdminInquiryMessage = (
     }
   }
   
+  if (normalizedStatus === "verifying_payment") {
+    return "Review the submitted payment before starting production.";
+  }
+  if (normalizedPaymentStatus === "pending_verification") {
+    return "A payment is being verified. Hold handoff or completion until its status is confirmed.";
+  }
+
   if (normalizedStatus === "in_production") {
     return "Item is currently on the workshop floor in active production.";
   }
@@ -75,7 +95,9 @@ const getAdminInquiryMessage = (
   }
   
   if (normalizedStatus === "in_transit" || normalizedStatus === "shipped") {
-    return "Package has been dispatched and is currently in transit.";
+    return normalizedPaymentStatus !== "fully_paid"
+      ? "Package is in transit. Collect the remaining balance before marking the inquiry complete."
+      : "Package has been dispatched and is currently in transit.";
   }
   
   if (normalizedStatus === "completed") {
@@ -86,42 +108,67 @@ const getAdminInquiryMessage = (
 };
 
 /* ── STATUS CHIP DESCRIPTOR FORMATTING ── */
-const formatInquiryStatusUI = (status: SynchronizedInquiryStatus, chargeStatus: string) => {
+const formatInquiryStatusUI = (
+  status: SynchronizedInquiryStatus,
+  chargeStatus: string,
+  paymentStatus: string
+) => {
   const normalizedStatus = status?.toLowerCase().trim() || "";
   const normalizedCharge = chargeStatus?.toLowerCase().trim() || "";
+  const normalizedPayment = paymentStatus?.toLowerCase().trim() || "unpaid";
 
   if (normalizedStatus === "requested") {
-    return { label: "NEW REQUEST", color: "text-sky-400 border-sky-500/30 bg-sky-500/10" };
+    return { label: "NEW REQUEST", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-alt)]" };
   }
   if (normalizedStatus === "under_review") {
-    if (normalizedCharge === "" || normalizedCharge === "none") return { label: "NEED QUOTE", color: "text-rose-400 border-rose-500/30 bg-rose-500/10" };
-    if (normalizedCharge === "pending") return { label: "QUOTE SENT", color: "text-amber-400 border-amber-500/20 bg-amber-500/10" };
-    if (normalizedCharge === "accepted") return { label: "QUOTE APPROVED", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" };
-    if (normalizedCharge === "rejected") return { label: "REJECTED QUOTE", color: "text-rose-500 border-rose-500/30 bg-rose-500/15" };
+    if (normalizedCharge === "" || normalizedCharge === "none") return { label: "NEED QUOTE", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+    if (normalizedCharge === "pending") return { label: "QUOTE SENT", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" };
+    if (normalizedCharge === "rejected") return { label: "REJECTED QUOTE", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+    if (normalizedCharge === "accepted") {
+      if (normalizedPayment === "pending_verification") return { label: "VERIFYING PAYMENT", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" };
+      if (normalizedPayment === "rejected") return { label: "PAYMENT ISSUE", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+      if (normalizedPayment === "unpaid") return { label: "PAYMENT NEEDED", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" };
+      if (normalizedPayment === "partially_paid") return { label: "DEPOSIT RECEIVED", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
+      if (normalizedPayment === "fully_paid") return { label: "PAID IN FULL", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
+      return { label: "QUOTE APPROVED", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
+    }
+  }
+  if (normalizedStatus !== "cancelled" && normalizedPayment === "pending_verification") {
+    return { label: "VERIFYING PAYMENT", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" };
+  }
+  if (normalizedStatus !== "cancelled" && normalizedPayment === "rejected") {
+    return { label: "PAYMENT ISSUE", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
+  }
+  if (normalizedStatus === "verifying_payment") {
+    return { label: "VERIFYING PAYMENT", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-alt)]" };
   }
   if (normalizedStatus === "in_production") {
-    return { label: "IN PRODUCTION", color: "text-amber-500 border-amber-600/20 bg-amber-600/5" };
+    return { label: "IN PRODUCTION", color: "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]" };
   }
   if (normalizedStatus === "ready_for_pickup") {
-    return { label: "READY PICKUP", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" };
+    return { label: "READY PICKUP", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
   }
   if (normalizedStatus === "ready_for_shipment") {
-    return { label: "READY SHIP", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" };
+    return { label: "READY SHIP", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
   }
   if (normalizedStatus === "in_transit" || normalizedStatus === "shipped") {
-    return { label: "IN TRANSIT", color: "text-sky-400 border-sky-500/20 bg-sky-500/10" };
+    return { label: "IN TRANSIT", color: "text-[var(--primary)] border-[var(--border)] bg-[var(--surface-alt)]" };
   }
   if (normalizedStatus === "completed") {
-    return { label: "COMPLETED", color: "text-emerald-400 border-emerald-500/20 bg-emerald-500/10" };
+    return { label: "COMPLETED", color: "text-[var(--success)] border-[var(--success)]/25 bg-[var(--success-tint)]" };
   }
   if (normalizedStatus === "cancelled") {
-    return { label: "CANCELLED", color: "text-white/20 border-white/10 bg-white/5" };
+    return { label: "CANCELLED", color: "text-[var(--danger)] border-[var(--danger)]/25 bg-[var(--danger-tint)]" };
   }
-  return { label: status.toUpperCase(), color: "text-amber-500 border-amber-600/20 bg-amber-600/5" };
+  return { label: status.toUpperCase(), color: "text-[var(--text-muted)] border-[var(--border)] bg-[var(--surface-alt)]" };
 };
 
 export default function AdminInquiryCard({ inquiry, conversation, adminId }: AdminInquiryCardProps) {
   const [modals, setModals] = useState({ chat: false, detail: false, charges: false });
+  const chatCustomerName = [
+    inquiry.profiles?.first_name,
+    inquiry.profiles?.last_name,
+  ].filter(Boolean).join(" ").trim() || "Customer";
 
   // TanStack asynchronous hook handling
   const { data: paymentSummary, isLoading: paymentsLoading, isFetching: paymentsFetching } = usePaymentsQuery(inquiry.id);
@@ -167,23 +214,33 @@ export default function AdminInquiryCard({ inquiry, conversation, adminId }: Adm
     const chargesTotal = charges.reduce((total: number, c: any) => 
       c?.is_additive ? total + Number(c?.amount ?? 0) : total - Number(c?.amount ?? 0), 0
     );
-    const finalTotal = inquiry.final_total_price !== null && inquiry.final_total_price !== undefined
+    const finalTotal = explicitChargeStatus === "accepted" &&
+      inquiry.final_total_price !== null &&
+      inquiry.final_total_price !== undefined
       ? Number(inquiry.final_total_price)
       : chargesTotal;
 
     const totalPaid = Number(paymentSummary?.totalPaid ?? (paymentSummary as any)?.amount_paid ?? 0);
     const remaining = Math.max(finalTotal - totalPaid, 0);
-    const isAwaitingQuote = charges.length === 0 && (inquiry.final_total_price === null || inquiry.final_total_price === undefined);
+    const isAwaitingQuote = explicitChargeStatus === "rejected" ||
+      (charges.length === 0 && (inquiry.final_total_price === null || inquiry.final_total_price === undefined));
 
     let currentPaymentStatus = "unpaid";
-    if (totalPaid > 0) {
+    if (inquiry.status === "verifying_payment" || paymentSummary?.latestPayment?.status === "pending") {
+      currentPaymentStatus = "pending_verification";
+    } else if (
+      ["failed", "cancelled"].includes(paymentSummary?.latestPayment?.status ?? "") &&
+      remaining > 0
+    ) {
+      currentPaymentStatus = "rejected";
+    } else if (totalPaid > 0) {
       currentPaymentStatus = remaining <= 0 ? "fully_paid" : "partially_paid";
     }
 
     const isSynchronizing = paymentsLoading || paymentsFetching;
 
     return { totalPieces, chargesTotal, finalTotal, totalPaid, remaining, isAwaitingQuote, currentPaymentStatus, isSynchronizing };
-  }, [inquiry.final_total_price, charges, itemsArray, paymentSummary, paymentsLoading, paymentsFetching]);
+  }, [inquiry.final_total_price, inquiry.status, explicitChargeStatus, charges, itemsArray, paymentSummary, paymentsLoading, paymentsFetching]);
 
   const clientIdentifier = useMemo(() => {
     return inquiry.profiles?.first_name 
@@ -193,10 +250,40 @@ export default function AdminInquiryCard({ inquiry, conversation, adminId }: Adm
 
   const isReadOnlyStatus = useMemo(() => {
     const normalizedStatus = inquiry.status?.toLowerCase().trim() || "";
-    return !(normalizedStatus === "requested" || (normalizedStatus === "under_review" && explicitChargeStatus !== "accepted"));
+    return normalizedStatus !== "under_review" || explicitChargeStatus === "accepted";
   }, [inquiry.status, explicitChargeStatus]);
 
-  const statusUI = formatInquiryStatusUI(inquiry.status, explicitChargeStatus);
+  const statusUI = formatInquiryStatusUI(inquiry.status, explicitChargeStatus, financialData.currentPaymentStatus);
+  const isPaymentDue = explicitChargeStatus === "accepted" &&
+    financialData.finalTotal > 0 &&
+    financialData.remaining > 0 &&
+    financialData.currentPaymentStatus !== "pending_verification" &&
+    inquiry.status !== "cancelled";
+  const isBalanceDueBeforeHandoff =
+    isPaymentDue &&
+    ["ready_for_pickup", "ready_for_shipment", "in_transit", "shipped"].includes(inquiry.status);
+  const statusColor = isBalanceDueBeforeHandoff && financialData.currentPaymentStatus !== "rejected"
+    ? "text-[var(--warning)] border-[var(--warning)]/25 bg-[var(--warning-tint)]"
+    : statusUI.color;
+  const chargeStatusColor = explicitChargeStatus === "accepted"
+    ? "border-[var(--success)]/25 bg-[var(--success-tint)] text-[var(--success)]"
+    : explicitChargeStatus === "rejected"
+      ? "border-[var(--danger)]/25 bg-[var(--danger-tint)] text-[var(--danger)]"
+      : explicitChargeStatus === "pending"
+        ? "border-[var(--warning)]/25 bg-[var(--warning-tint)] text-[var(--warning)]"
+        : "border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)]";
+  const chargeStatusLabel = explicitChargeStatus === "accepted"
+    ? "Customer approved"
+    : explicitChargeStatus === "rejected"
+      ? "Customer declined"
+      : explicitChargeStatus === "pending"
+        ? charges.length > 0 ? "Awaiting customer" : "Pricing in progress"
+        : charges.length > 0 ? "Draft quote" : "Not quoted";
+  const needsAdminAttention = inquiry.status === "requested" ||
+    (inquiry.status === "under_review" && ["none", "rejected"].includes(explicitChargeStatus)) ||
+    inquiry.status === "verifying_payment" ||
+    financialData.currentPaymentStatus === "rejected" ||
+    (["ready_for_pickup", "ready_for_shipment", "in_transit", "shipped"].includes(inquiry.status) && financialData.remaining > 0);
 
   const logisticsData = useMemo(() => {
     const method = inquiry.delivery_method?.toLowerCase() || "unassigned";
@@ -206,190 +293,281 @@ export default function AdminInquiryCard({ inquiry, conversation, adminId }: Adm
     return {
       isPickup,
       label: isPickup ? "Pickup" : method === "unassigned" ? "Unassigned" : "Shipping",
-      address: isPickup ? "Workshop Floor Hub Base" : addressString || "No address configured"
+      address: isPickup ? inquiry.pickup_location || "Workshop pickup location" : addressString || "No address configured"
     };
   }, [inquiry]);
 
   return (
     <>
-      <div className="relative flex flex-col w-full h-full rounded-xl overflow-hidden border border-[#362719] bg-gradient-to-b from-[#120D08] to-[#0A0704] shadow-[0_8px_30px_rgba(0,0,0,0.6)] transition-all duration-200 hover:border-[#D4A97A]/40 p-4 gap-3.5">
-        
-        {/* HEADER BLOCK */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#21180F] pb-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#A68056] uppercase font-mono">
-              <span>Ref</span>
-              <span className="text-white bg-[#21180F] px-1.5 py-0.5 rounded text-xs font-sans font-semibold">
-                #{inquiry.inquiry_reference_code || inquiry.id?.slice(0, 8).toUpperCase()}
+      <details className="admin-inquiry-card group/admin-inquiry w-full overflow-hidden rounded-2xl border transition-all duration-200 ease-out hover:-translate-y-0.5">
+        <summary aria-label="Toggle inquiry details" className="relative grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] sm:grid-cols-[minmax(0,1.7fr)_minmax(120px,1fr)_minmax(110px,0.8fr)_16px] sm:px-6 sm:py-5">
+          <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--primary)]">
+                <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                Custom request
               </span>
-              <div className={`h-1.5 w-1.5 rounded-full shrink-0 bg-[#D4A97A] ${["requested", "under_review", "in_production"].includes(inquiry.status) ? "animate-pulse shadow-[0_0_6px_#D4A97A]" : ""}`} />
+              {liveUnreadCount > 0 && (
+                <span
+                  key={liveUnreadCount}
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  aria-label={`${liveUnreadCount} unread customer message${liveUnreadCount === 1 ? "" : "s"}`}
+                  className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-[var(--success)]/25 bg-[var(--success-tint)] px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--success)]"
+                >
+                  {liveUnreadCount === 1 ? "Unread message" : "Unread messages"} · {liveUnreadCount}
+                </span>
+              )}
             </div>
-            <p className="text-[10px] text-white/30 truncate mt-1">
-              {new Date(inquiry.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} • {new Date(inquiry.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+            <p className="mt-2 truncate text-base font-semibold leading-snug text-[var(--text)]">
+              {inquiry.inquiry_reference_code || `INQ-${inquiry.id.slice(0, 8).toUpperCase()}`}
             </p>
-          </div>
-          
-          <div className="flex items-center gap-1.5 shrink-0 self-start mt-0.5">
-            {liveUnreadCount > 0 && (
-              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-400 text-[9px] font-bold tracking-wide uppercase animate-pulse">
-                {liveUnreadCount} MSG
-              </span>
+            <p className="mt-1 truncate text-sm text-[var(--text-muted)]">
+              {firstItem?.title || "Custom design inquiry"} · {financialData.totalPieces || 1} item{(financialData.totalPieces || 1) === 1 ? "" : "s"}
+            </p>
+            <p className="mt-1 truncate text-xs text-[var(--text-muted)] sm:hidden">
+              {new Date(inquiry.created_at).toLocaleDateString()}
+            </p>
+            {(isPaymentDue || needsAdminAttention) && (
+              <p className="mt-1 truncate text-xs font-semibold text-[var(--warning)] sm:hidden">
+                {financialData.currentPaymentStatus === "pending_verification"
+                  ? "Payment verification"
+                  : financialData.currentPaymentStatus === "rejected"
+                    ? "Payment retry needed"
+                    : isBalanceDueBeforeHandoff
+                      ? `Due before handoff · ₱${financialData.remaining.toLocaleString()}`
+                      : isPaymentDue
+                        ? `Balance ₱${financialData.remaining.toLocaleString()}`
+                        : "Needs attention"}
+              </p>
             )}
-            <span className={`px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-widest border bg-black/20 ${statusUI.color}`}>
+          </div>
+
+          <div className="hidden min-w-0 flex-col items-center text-center sm:flex">
+            <span className={`inline-flex rounded-full border px-3 py-1.5 text-[11px] font-semibold ${statusColor}`}>
               {statusUI.label}
             </span>
-          </div>
-        </div>
-
-        {/* PROGRESS LIFECYCLE LINE TRACKER */}
-        <ProgressBar status={inquiry.status} />
-
-        {/* CENTRALIZED DYNAMIC MESSAGE BOX */}
-        <div className="flex items-center justify-center text-center bg-white/[0.02] border border-[#21180F] rounded-lg px-3 py-2 min-h-[44px]">
-          <p className="text-[12px] text-white/80 font-medium leading-normal tracking-wide">
-            {getAdminInquiryMessage(inquiry, financialData.currentPaymentStatus, explicitChargeStatus)}
-          </p>
-        </div>
-
-        {/* CORE SPECIFICATIONS SUB-GRID */}
-        <div className="flex flex-col gap-2 bg-white/[0.01] border border-[#21180F] p-2.5 rounded-lg text-xs">
-          <div className="flex items-start gap-2 min-w-0">
-            <User className="w-3.5 h-3.5 text-[#A68056] shrink-0 mt-0.5" />
-            <span className="text-white/40 text-[10px] uppercase tracking-wider font-medium w-12 shrink-0 mt-0.5">Client:</span>
-            <div className="flex flex-col min-w-0 flex-1">
-              <span className="font-bold text-white tracking-wide truncate">
-                {clientIdentifier}
-              </span>
-              {inquiry.phone_number && (
-                <span className="text-[11px] text-white/40 font-mono tracking-tight mt-0.5">
-                  {inquiry.phone_number}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 min-w-0 border-t border-[#1C140C] pt-2">
-            <Layers className="w-3.5 h-3.5 text-[#D4A97A] shrink-0" />
-            <span className="text-white/40 text-[10px] uppercase tracking-wider font-medium w-12 shrink-0">Design:</span>
-            <span className="text-white/90 truncate min-w-0 flex-1 font-medium">
-              {firstItem?.title || "Custom Blueprint Spec"}
-            </span>
-            <span className="text-[9px] font-bold text-[#D4A97A] bg-[#D4A97A]/10 px-1 py-0.5 rounded shrink-0">
-              ×{financialData.totalPieces || 1}
-            </span>
-          </div>
-        </div>
-
-        {/* LOGISTICS & TRACK DISTRIBUTION BLOCK */}
-        <div className="flex flex-col gap-1.5 bg-white/[0.01] border border-[#21180F] p-2.5 rounded-lg">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5 text-white/40">
-              {logisticsData.isPickup ? <Package className="w-3.5 h-3.5 text-emerald-400/80" /> : <Truck className="w-3.5 h-3.5 text-sky-400/80" />}
-              <span className="text-[10px] uppercase font-bold tracking-wider">Logistics:</span>
-            </div>
-            <span className="font-mono font-bold text-[10px] text-white/80 uppercase tracking-wide bg-white/5 px-1.5 py-0.2 rounded">
-              {logisticsData.label}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 text-white/60 text-xs pt-1 border-t border-[#1C140C]/50">
-            <MapPin className="w-3 h-3 text-[#A68056] shrink-0" />
-            <p className="truncate min-w-0 flex-1 text-white/50 text-[11px]" title={logisticsData.address}>
-              {logisticsData.address}
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+              {new Date(inquiry.created_at).toLocaleDateString()}
             </p>
           </div>
-        </div>
 
-        {/* LEDGER PRICE GRID */}
-        <div className="border border-[#291E13] rounded-lg overflow-hidden bg-[#050402]">
-          <div className="grid grid-cols-3 divide-x divide-[#291E13]">
-            <FinStat
-              label="Gross Price"
-              value={financialData.isAwaitingQuote ? "—" : `₱${financialData.finalTotal.toLocaleString()}`}
-              color="text-[#E8C98A] text-xs font-bold"
-            />
-            <FinStat
-              label="Paid Total"
-              value={financialData.isSynchronizing ? "…" : `₱${financialData.totalPaid.toLocaleString()}`}
-              color="text-emerald-400 text-xs font-bold"
-            />
-            <FinStat
-              label="Balance Due"
-              value={financialData.isSynchronizing ? "…" : financialData.isAwaitingQuote ? "—" : `₱${financialData.remaining.toLocaleString()}`}
-              color={financialData.remaining > 0 && !financialData.isAwaitingQuote ? "text-amber-500 font-bold" : "text-emerald-400"}
-            />
-          </div>
-          
-          <div className="flex items-center justify-between bg-[#0A0704] px-2.5 py-1.5 text-[10px] border-t border-[#291E13]">
-            <button 
-              type="button"
-              onClick={() => toggleModal("charges", true)}
-              className="text-white/40 hover:text-[#D4A97A] underline font-medium tracking-wide text-left"
-            >
-              {isReadOnlyStatus ? "View Locked Ledger →" : financialData.isAwaitingQuote ? "Build Invoice Plan →" : "Adjust Cost Matrix →"}
-            </button>
-            <span className="font-mono text-white/30 truncate max-w-[50%]">
-              {financialData.chargesTotal >= 0 ? "+" : ""}₱{financialData.chargesTotal.toLocaleString()} Adj
-            </span>
-          </div>
-        </div>
-
-        {/* BOTTOM ACTION LAYOUT GRID */}
-        <div className="mt-auto pt-1 flex flex-col gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => toggleModal("detail", true)}
-              className="h-8 rounded-lg border border-[#291E13] bg-white/[0.02] text-[10px] font-bold uppercase tracking-wider text-white/70 hover:bg-white/[0.05] transition-all"
-            >
-              Blueprint
-            </button>
-            <button
-              type="button"
-              onClick={() => toggleModal("chat", true)}
-              className="relative h-8 rounded-lg bg-[#C49A6C] hover:bg-[#D4A97A] text-[10px] font-black uppercase tracking-wider text-[#0E0A06] flex items-center justify-center gap-1.5 transition-all"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-[#0E0A06]" />
-              <span>Discuss</span>
-              {liveUnreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[8px] font-black text-white border border-[#080604]">
-                  {liveUnreadCount}
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* ACTION BUTTON GATEWAY */}
-          <div className="w-full pt-2 border-t border-[#21180F] h-10 flex items-end">
-            {financialData.isSynchronizing ? (
-              <button
-                disabled
-                className="w-full h-8 rounded-lg bg-white/[0.02] border border-[#21180F] text-[10px] font-black uppercase tracking-wider text-white/20 select-none cursor-not-allowed"
-              >
-                Syncing System Ledger...
-              </button>
+          <div className="hidden min-w-0 sm:block">
+            {isPaymentDue ? (
+              <>
+                <p className={`text-[11px] font-medium uppercase tracking-wide ${isBalanceDueBeforeHandoff ? "text-[var(--warning)]" : "text-[var(--text-muted)]"}`}>
+                  {isBalanceDueBeforeHandoff
+                    ? `Due before ${inquiry.status === "ready_for_pickup" ? "pickup" : inquiry.status === "ready_for_shipment" ? "dispatch" : "completion"}`
+                    : "Balance due"}
+                </p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--warning)]">
+                  {financialData.isSynchronizing ? "Updating…" : `₱${financialData.remaining.toLocaleString()}`}
+                </p>
+              </>
+            ) : !financialData.isAwaitingQuote ? (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">Quoted total</p>
+                <p className="mt-1 truncate text-base font-semibold tabular-nums text-[var(--text)]">
+                  ₱{financialData.finalTotal.toLocaleString()}
+                </p>
+              </>
             ) : (
-              <InquiryActionButtons 
-                inquiry={{
-                  id: inquiry.id,
-                  status: inquiry.status,
-                  charge_status: explicitChargeStatus,
-                  inquiry_charges: charges, 
-                  delivery_method: inquiry.delivery_method,
-                  payment_status: financialData.currentPaymentStatus
-                }}
-                supabaseClient={supabase}
-                currentAdminId={adminId}
-              />
+              <p className="mt-1 text-xs font-medium text-[var(--text-muted)]">Quote pending</p>
             )}
           </div>
+
+          <div className="flex items-center gap-2 justify-self-end">
+            <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold sm:hidden group-open/admin-inquiry:hidden ${statusColor}`}>
+              {statusUI.label}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-open/admin-inquiry:rotate-180" aria-hidden="true" />
+          </div>
+
+          <div className="col-span-full space-y-4 border-t border-[var(--border)] pt-4">
+            <ProgressBar status={inquiry.status} chargeStatus={explicitChargeStatus} />
+            <div className="space-y-2 text-sm leading-relaxed">
+              <p className="text-[var(--text)]">
+                <span className="mr-1.5 font-semibold text-[var(--primary)]">
+                  Status:
+                </span>
+                {statusUI.label}
+              </p>
+              <p className={needsAdminAttention ? "text-[var(--warning)]" : "text-[var(--text-muted)]"}>
+                <span className={`mr-1.5 font-semibold ${needsAdminAttention ? "text-[var(--warning)]" : "text-[var(--primary)]"}`}>
+                  Next step:
+                </span>
+                {getAdminInquiryMessage(inquiry, financialData.currentPaymentStatus, explicitChargeStatus)}
+              </p>
+              {isBalanceDueBeforeHandoff && (
+                <div
+                  aria-live="polite"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--warning)]/25 bg-[var(--warning-tint)] px-4 py-3"
+                >
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--warning)]">
+                      Balance due before{" "}
+                      {inquiry.status === "ready_for_pickup"
+                        ? "pickup"
+                        : inquiry.status === "ready_for_shipment"
+                          ? "dispatch"
+                          : "inquiry completion"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      Confirm payment before the handoff or completion action.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-base font-semibold tabular-nums text-[var(--warning)]">
+                    ₱{financialData.remaining.toLocaleString()}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </summary>
+
+        <div className="border-t border-[var(--border)] p-3 sm:p-5">
+          <div className="relative flex w-full flex-col gap-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5">
+            <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
+                <FinStat
+                  label="Quote total"
+                  value={financialData.isAwaitingQuote ? "—" : `₱${financialData.finalTotal.toLocaleString()}`}
+                  color="text-[var(--primary)] text-xs font-bold"
+                />
+                <FinStat
+                  label="Paid"
+                  value={financialData.isSynchronizing ? "…" : `₱${financialData.totalPaid.toLocaleString()}`}
+                  color="text-[var(--success)] text-xs font-bold"
+                />
+                <FinStat
+                  label="Balance"
+                  value={financialData.isSynchronizing ? "…" : financialData.isAwaitingQuote ? "—" : `₱${financialData.remaining.toLocaleString()}`}
+                  color={financialData.remaining > 0 && !financialData.isAwaitingQuote ? "text-[var(--warning)] font-bold" : "text-[var(--success)]"}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-alt)] px-3 py-2.5 text-xs">
+                <span className="max-w-full truncate text-[var(--text-muted)]">
+                  {financialData.chargesTotal >= 0 ? "+" : ""}₱{financialData.chargesTotal.toLocaleString()} adjustments
+                </span>
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4 text-sm">
+              <div className="flex min-w-0 items-start gap-2">
+                <User className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+                <span className="mt-0.5 w-20 shrink-0 text-xs font-semibold text-[var(--text-muted)]">Customer</span>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-semibold text-[var(--text)]">{clientIdentifier}</span>
+                  {inquiry.phone_number && <span className="mt-1 text-xs text-[var(--text-muted)]">{inquiry.phone_number}</span>}
+                </div>
+              </div>
+              <div className="flex min-w-0 items-center gap-2 border-t border-[var(--border)] pt-3">
+                <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+                <span className="w-20 shrink-0 text-xs font-semibold text-[var(--text-muted)]">Design</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-[var(--text)]">{firstItem?.title || "Custom design inquiry"}</span>
+                <span className="shrink-0 rounded-md bg-[var(--surface)] px-2 py-1 text-xs font-semibold text-[var(--primary)]">×{financialData.totalPieces || 1}</span>
+              </div>
+              {firstItem?.description && (
+                <p className="border-t border-[var(--border)] pt-3 text-sm leading-relaxed text-[var(--text-muted)]">
+                  {firstItem.description}
+                </p>
+              )}
+              <div className="border-t border-[var(--border)] pt-3">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                    {logisticsData.isPickup
+                      ? <Package className="h-3.5 w-3.5 text-[var(--success)]" />
+                      : <Truck className="h-3.5 w-3.5 text-[var(--primary)]" />}
+                    <span className="text-xs font-semibold">Delivery</span>
+                  </div>
+                  <span className="rounded-md bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--text)]">
+                    {logisticsData.label}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-start gap-2 border-t border-[var(--border)] pt-3 text-sm">
+                  <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[var(--primary)]" />
+                  <p className="min-w-0 flex-1 break-words text-sm leading-relaxed text-[var(--text-muted)]" title={logisticsData.address}>
+                    {logisticsData.address}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <div className="mt-auto flex flex-col gap-3 pt-1">
+              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pb-3 pt-4">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">
+                    Pricing &amp; charges ({charges.length})
+                  </span>
+                  <span className={`self-start rounded-md border px-2 py-1 text-[10px] font-semibold ${chargeStatusColor}`}>
+                    {chargeStatusLabel}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleModal("charges", true)}
+                  className="rounded text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                >
+                  View pricing →
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => toggleModal("detail", true)}
+                  className="h-11 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                >
+                  View inquiry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleModal("chat", true)}
+                  className="relative flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>Chat</span>
+                  {liveUnreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--surface)] bg-[var(--danger)] text-[9px] font-semibold text-[var(--primary-foreground)]">
+                      {liveUnreadCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex w-full items-end border-t border-[var(--border)] pt-3">
+                {financialData.isSynchronizing && explicitChargeStatus === "accepted" ? (
+                  <button disabled className="h-11 w-full cursor-not-allowed select-none rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] px-4 text-sm font-semibold text-[var(--text-muted)]">
+                    Loading payment details...
+                  </button>
+                ) : (
+                  <InquiryActionButtons
+                    inquiry={{
+                      id: inquiry.id,
+                      status: inquiry.status,
+                      charge_status: explicitChargeStatus,
+                      inquiry_charges: charges,
+                      delivery_method: inquiry.delivery_method,
+                      payment_status: financialData.currentPaymentStatus
+                    }}
+                    supabaseClient={supabase}
+                    currentAdminId={adminId}
+                    onOpenQuote={() => toggleModal("charges", true)}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </details>
 
       {/* PORTAL MODALS SYSTEM */}
       {modals.detail && (
         <InquiryFullDetailModal 
           open={modals.detail} 
           onClose={() => toggleModal("detail", false)} 
+          inquiry={inquiry}
+          adminTheme
           inquiry_items={itemsArray.map((item: any) => ({
             ...item,
             updated_at: item.updated_at || inquiry.created_at
@@ -403,6 +581,8 @@ export default function AdminInquiryCard({ inquiry, conversation, adminId }: Adm
           onClose={() => toggleModal("charges", false)}
           inquiryId={inquiry.id}
           adminId={adminId}
+          inquiryStatus={inquiry.status}
+          chargeStatus={explicitChargeStatus}
           readOnly={isReadOnlyStatus}
         />
       )}
@@ -414,6 +594,7 @@ export default function AdminInquiryCard({ inquiry, conversation, adminId }: Adm
           context={{ type: "inquiry", data: inquiry }} 
           currentUserId={adminId} 
           senderType="admin" 
+          customerName={chatCustomerName}
         />
       )}
     </>
@@ -421,51 +602,68 @@ export default function AdminInquiryCard({ inquiry, conversation, adminId }: Adm
 }
 
 /* ── SCANNABLE PROGRESS TIMELINE TRACKER ── */
-function ProgressBar({ status }: { status: SynchronizedInquiryStatus }) {
+function ProgressBar({
+  status,
+  chargeStatus,
+}: {
+  status: SynchronizedInquiryStatus;
+  chargeStatus: string;
+}) {
   const steps = [
-    { key: "requested", label: "Request" },
-    { key: "under_review", label: "Review" },
-    { key: "in_production", label: "Build" },
-    { key: "ready", label: "Ready" },
-    { key: "completed", label: "Done" }
+    { key: "review", label: "Review" },
+    { key: "quote", label: "Quote" },
+    { key: "payment", label: "Payment" },
+    { key: "making", label: "Making" },
+    { key: "delivery", label: "Delivery" },
+    { key: "completed", label: "Done" },
   ];
   
   const normalizedStatus = status?.toLowerCase().trim() || "";
-  let current: string = normalizedStatus;
-  
-  if (["ready_for_pickup", "ready_for_shipment", "in_transit", "shipped"].includes(normalizedStatus)) {
-    current = ["in_transit", "shipped"].includes(normalizedStatus) ? "completed" : "ready";
-  }
-  
-  const idx = steps.findIndex(s => s.key === current);
+  let currentStep = 1;
+  if (normalizedStatus === "cancelled") currentStep = 0;
+  else if (normalizedStatus === "requested") currentStep = 1;
+  else if (normalizedStatus === "under_review") currentStep = chargeStatus === "accepted" ? 3 : 2;
+  else if (normalizedStatus === "verifying_payment") currentStep = 3;
+  else if (normalizedStatus === "in_production") currentStep = 4;
+  else if (["ready_for_pickup", "ready_for_shipment", "in_transit", "shipped"].includes(normalizedStatus)) currentStep = 5;
+  else if (normalizedStatus === "completed") currentStep = 6;
+  const idx = Math.max(0, currentStep - 1);
 
   return (
-    <div className="w-full px-1 py-1 bg-black/20 rounded-lg border border-[#21180F]">
-      <div className="flex items-center justify-between w-full px-2 pt-1">
-        {steps.map((step, i) => (
-          <div key={step.key} className="flex items-center flex-1 last:flex-none">
-            <div className={`h-2 w-2 rounded-full transition-all duration-300 ${i <= idx ? "bg-[#D4A97A] shadow-[0_0_6px_#D4A97A]" : "bg-white/10"}`} />
-            {i < steps.length - 1 && (
-              <div className={`h-[1px] flex-1 mx-1 ${i < idx ? "bg-[#D4A97A]/40" : "bg-white/5"}`} />
-            )}
+    <div className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-1 py-1">
+      {normalizedStatus === "cancelled" ? (
+        <p className="py-2 text-center text-[10px] font-bold uppercase tracking-wider text-[var(--danger)]">
+          Inquiry cancelled
+        </p>
+      ) : (
+        <>
+          <div aria-label="Inquiry progress" className="flex w-full items-center justify-between px-2 pt-1">
+            {steps.map((step, i) => (
+              <div key={step.key} className="flex flex-1 items-center last:flex-none">
+                <div className={`h-2 w-2 rounded-full transition-all duration-300 ${i <= idx ? "bg-[var(--primary)]" : "bg-[var(--border)]"}`} />
+                {i < steps.length - 1 && (
+                  <div className={`mx-1 h-px flex-1 ${i < idx ? "bg-[var(--primary)]/60" : "bg-[var(--border)]"}`} />
+                )}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="flex justify-between items-center w-full px-0.5 mt-1 text-[8px] font-mono uppercase font-bold tracking-tight text-white/30">
-        {steps.map((step, i) => (
-          <span key={step.key} className={`w-10 text-center ${i <= idx ? "text-[#A68056]" : "text-white/20"}`}>
-            {step.label}
-          </span>
-        ))}
-      </div>
+          <div className="mt-2 flex w-full items-center justify-between px-0.5 text-[9px] font-semibold tracking-tight text-[var(--text-muted)]">
+            {steps.map((step, i) => (
+              <span key={step.key} className={`w-10 text-center ${i <= idx ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}>
+                {step.label}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 function FinStat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div className="flex flex-col items-center py-1.5 px-1 text-center justify-center min-w-0">
-      <p className="text-[8px] font-bold uppercase tracking-wider text-white/20 truncate w-full px-0.5 mb-0.5">{label}</p>
+    <div className="flex min-w-0 flex-col items-center justify-center px-1 py-1.5 text-center">
+      <p className="mb-1 w-full truncate px-0.5 text-[10px] font-medium text-[var(--text-muted)]">{label}</p>
       <p className={`font-mono tabular-nums truncate w-full px-0.5 ${color}`}>{value}</p>
     </div>
   );

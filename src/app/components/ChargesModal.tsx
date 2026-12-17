@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Lock, Info, Loader2 } from "lucide-react";
 import { useOrderCharges } from "@/hooks/useOrderCharges";
 
@@ -171,29 +172,28 @@ export default function ChargesModal({
     }
   };
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-[rgba(22,31,26,0.82)] p-3 backdrop-blur-md sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="
+        className="admin-charges-modal
           relative w-full sm:max-w-2xl
           flex flex-col
-          max-h-[85vh]
-          rounded-t-3xl sm:rounded-2xl overflow-hidden
-          border-t border-x sm:border border-[#2A1F14]
-          bg-[#0E0A06]
-          shadow-[0_-8px_60px_rgba(0,0,0,0.8)] sm:shadow-[0_8px_60px_rgba(0,0,0,0.8)]
+          max-h-[calc(100dvh-1.5rem)]
+          rounded-2xl overflow-hidden
+          border border-[#2A1F14]
+          shadow-[0_24px_70px_rgba(0,0,0,0.85)]
         "
       >
         <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#D4A97A]/60 to-transparent flex-shrink-0" />
 
         <div className="flex justify-center pt-3 pb-1 sm:hidden flex-shrink-0">
-          <div className="h-1 w-10 rounded-full bg-white/15" />
+          <div className="admin-charge-dialog-handle h-1 w-10 rounded-full bg-white/15" />
         </div>
 
         <div className="flex-shrink-0 flex items-start justify-between gap-4 px-5 pt-4 sm:pt-5 pb-4 border-b border-[#2A1F14]">
@@ -401,7 +401,8 @@ export default function ChargesModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

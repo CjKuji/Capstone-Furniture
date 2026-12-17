@@ -35,6 +35,9 @@ export type OrderRow = {
   delivery_method: string | null;
   delivery_address: string | null;
   pickup_location: string | null;
+  production_started_at?: string | null;
+  estimated_handoff_from?: string | null;
+  estimated_handoff_to?: string | null;
 
   customer_name: string | null;
   phone_number: string | null;
@@ -101,6 +104,9 @@ export function normalizeOrderRow(row: OrderRow): Order {
     delivery_method: toDeliveryMethod(row.delivery_method),
     delivery_address: row.delivery_address ?? undefined,
     pickup_location: row.pickup_location ?? undefined,
+    production_started_at: row.production_started_at ?? undefined,
+    estimated_handoff_from: row.estimated_handoff_from ?? undefined,
+    estimated_handoff_to: row.estimated_handoff_to ?? undefined,
 
     customer_name: row.customer_name ?? undefined,
     phone_number: row.phone_number ?? undefined,

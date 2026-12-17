@@ -1,0 +1,64 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Verify item customization order flow",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"npm run lint -- src/app/components/RequestModal.tsx src/app/components/PlaceOrderModal.tsx src/hooks/useCreateorder.ts src/services/orders/createOrderService.ts && npx tsc --noEmit"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate custom order request updates",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"npm run lint -- src/app/components/RequestModal.tsx src/app/components/PlaceOrderModal.tsx src/hooks/useCreateorder.ts src/services/orders/createOrderService.ts & npx tsc --noEmit"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Lint changed order UI and hook",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"lint",
+				"--",
+				"src/app/components/RequestModal.tsx",
+				"src/app/components/PlaceOrderModal.tsx",
+				"src/hooks/useCreateorder.ts"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check order request diff and service lint",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"npx eslint src/services/orders/createOrderService.ts --rule \"@typescript-eslint/no-explicit-any: off\" && git diff --check"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check order service and whitespace",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"npx eslint src/services/orders/createOrderService.ts --rule @typescript-eslint/no-explicit-any:0 & git diff --check"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

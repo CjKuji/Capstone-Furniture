@@ -15,6 +15,7 @@ export type FurnitureDB = {
   model_url: string | null;
 
   base_price: number;
+  production_days: number | null;
   publish_status: PublishStatus;
 
   created_by: string | null;
@@ -177,6 +178,7 @@ export type FurnitureFormPayload = {
   categoryId?: string;
 
   basePrice: number;
+  productionDays: number;
 
   modelFile?: File | null;
 

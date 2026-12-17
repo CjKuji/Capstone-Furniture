@@ -6,6 +6,7 @@ import type {
   CreateOrderPayload,
   Order,
 } from "@/types/order";
+import { normalizeOrderRow } from "@/utils/normalizeOrderRow";
 
 type FurnitureSnapshot = {
   id: string;
@@ -637,5 +638,5 @@ const fallbackName =
     }
   }
 
-  return order as Order;
+  return normalizeOrderRow(order);
 }

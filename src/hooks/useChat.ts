@@ -81,7 +81,9 @@ export function useChat({
       return firstPage[0]?.created_at;
     },
     getNextPageParam: () => undefined,
-    staleTime: Infinity,
+    // ChatModal unmounts when closed, so refresh cached messages when it opens again.
+    staleTime: 0,
+    refetchOnMount: "always",
     gcTime: 10 * 60 * 1000,
     placeholderData: (prev) => prev,
   });

@@ -25,12 +25,13 @@ type Props = {
   dimensionsFilled?: boolean;
   isAnalyzing: boolean;
   validationReport: ValidationReport | null;
+  embedded?: boolean;
 };
 
 /* ========================================================= */
 
 const labelClass =
-  "text-xs font-medium text-white/40 tracking-wide uppercase";
+  "text-xs font-medium text-white/55";
 
 /* ========================================================= */
 
@@ -550,35 +551,34 @@ export default function AssetsSection({
   // dimensionsFilled intentionally ignored — upload is always open
   isAnalyzing,
   validationReport,
+  embedded = false,
 }: Props) {
   const images = state.images.filter((i) => !i.isDeleted);
 
   return (
     <div
-      className="rounded-2xl p-5 space-y-5"
-      style={{
+      className={embedded ? "space-y-5" : "rounded-2xl p-5 space-y-5"}
+      style={embedded ? undefined : {
         background: "rgba(255,255,255,0.03)",
         border:     "1px solid rgba(255,255,255,0.07)",
       }}
     >
-      {/* HEADER */}
-      <div className="flex items-center gap-3 pb-1">
-        <div
-          className="w-1 h-5 rounded-full"
-          style={{ background: "#D4A97A" }}
-        />
-        <div>
-          <h3 className="text-sm font-semibold text-white">Media Uploads</h3>
-          <p className="text-xs mt-0.5" style={{ color: "rgba(212,169,122,0.5)" }}>
-            Upload model file first — dimensions are detected automatically
-          </p>
+      {!embedded && (
+        <div className="flex items-center gap-3 pb-1">
+          <div className="w-1 h-5 rounded-full" style={{ background: "#D4A97A" }} />
+          <div>
+            <h3 className="text-sm font-semibold text-white">Media Uploads</h3>
+            <p className="text-xs mt-0.5" style={{ color: "rgba(212,169,122,0.5)" }}>
+              Upload model file first — dimensions are detected automatically
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ── 3D MODEL ── */}
       <div
-        className="pb-5 space-y-2"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+        className={embedded ? "admin-modal-subsection space-y-2" : "pb-5 space-y-2"}
+        style={embedded ? undefined : { borderBottom: "1px solid rgba(255,255,255,0.06)" }}
       >
         <div className="flex items-center justify-between">
           <label className={labelClass}>3D Model (.glb)</label>
@@ -615,7 +615,7 @@ export default function AssetsSection({
             setModelFile(file ?? undefined);
           }}
           className={[
-            "w-full mt-1.5 rounded-xl px-4 py-2.5 text-sm outline-none transition",
+            "w-full mt-1.5 min-h-11 rounded-xl px-3.5 py-2.5 text-sm leading-5 outline-none transition-colors",
             "border text-white/60",
             "file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-1",
             "file:text-xs file:font-medium file:cursor-pointer file:transition",
@@ -657,7 +657,7 @@ export default function AssetsSection({
       </div>
 
       {/* ── IMAGES ── */}
-      <div className="space-y-3">
+      <div className={embedded ? "admin-modal-subsection space-y-3" : "space-y-3 pt-1"}>
         <label className={labelClass}>Product Images</label>
 
         <input
@@ -666,7 +666,7 @@ export default function AssetsSection({
           accept="image/*"
           onChange={(e) => addImages(e.target.files)}
           className={[
-            "w-full mt-1.5 rounded-xl px-4 py-2.5 text-sm outline-none transition",
+            "w-full mt-1.5 min-h-11 rounded-xl px-3.5 py-2.5 text-sm leading-5 outline-none transition-colors",
             "bg-white/[0.04] border border-white/10 text-white/60",
             "file:mr-3 file:rounded-lg file:border-0 file:px-3 file:py-1",
             "file:text-xs file:font-medium file:cursor-pointer file:transition",
@@ -675,7 +675,7 @@ export default function AssetsSection({
         />
 
         {images.length > 0 ? (
-          <div className="grid grid-cols-3 gap-3 mt-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {images.map((img) => {
               const key = img.id ?? img.clientId;
               return (
@@ -706,18 +706,12 @@ export default function AssetsSection({
                   <button
                     type="button"
                     onClick={() => removeImage(key)}
-                    className="absolute top-1.5 right-1.5 z-20 w-6 h-6 rounded-full flex items-center justify-center text-xs transition"
+                    aria-label="Remove product image"
+                    title="Remove image"
+                    className="admin-modal-image-remove absolute right-1.5 top-1.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-red-200/30 text-sm font-bold shadow-md transition-colors hover:bg-red-700"
                     style={{
-                      background: "rgba(0,0,0,0.7)",
-                      color:      "rgba(255,255,255,0.7)",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLButtonElement).style.color =
-                        "#ff6b6b";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLButtonElement).style.color =
-                        "rgba(255,255,255,0.7)";
+                      background: "#A63E32",
+                      color: "#FFFFFF",
                     }}
                   >
                     ✕

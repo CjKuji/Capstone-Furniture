@@ -30,8 +30,8 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Furniture3D - Customize Your Furniture in Real Time",
-  description: "Browse, customize, and visualize furniture in real-time 3D before you buy.",
+  title: "WoodForge | Custom Furniture",
+  description: "Explore, customize, and visualize handcrafted furniture from WoodForge.",
 };
 
 interface RootLayoutProps {

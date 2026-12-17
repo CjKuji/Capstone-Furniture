@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { VariantUI } from "@/types/furniture-ui";
+import { formatPhp } from "@/utils/currency";
 
 /* ========================================================= */
 
@@ -111,7 +112,7 @@ export default function VariantsSection({
                 <p className="text-sm font-medium text-[var(--text)]">{v.name}</p>
                 <p className="text-xs text-[var(--text-muted)] mt-0.5">
                   {v.priceAdjustment
-                    ? `+₱${Number(v.priceAdjustment).toLocaleString()}`
+                    ? `${v.priceAdjustment > 0 ? "+" : "−"}${formatPhp(Math.abs(Number(v.priceAdjustment)))}`
                     : "No price adjustment"}
                 </p>
               </div>

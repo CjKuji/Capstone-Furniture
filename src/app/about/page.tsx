@@ -22,7 +22,6 @@ import {
 
 import Reveal from "@/app/components/Reveal";
 import PageTransition from "@/app/components/PageTransition";
-import TutorialWidget from "@/app/components/TutorialWidget";
 
 export default function AboutBLSashFactory() {
   const router = useRouter();
@@ -262,8 +261,6 @@ export default function AboutBLSashFactory() {
           </div>
         </footer>
 
-        {/* Global Floating Utilities */}
-        <TutorialWidget />
       </div>
     </PageTransition>
   );

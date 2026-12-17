@@ -63,13 +63,17 @@ export function useOrderFlow() {
   const accept = (orderId: string, adminId: string) =>
     acceptMutation.mutateAsync({ orderId, adminId });
 
-  const startProductionMutation = useMutation<OrderRow, Error, string>({
-    mutationFn: startProductionApi,
+  const startProductionMutation = useMutation<
+    OrderRow,
+    Error,
+    { orderId: string; estimate: { from: string; to: string } }
+  >({
+    mutationFn: ({ orderId, estimate }) => startProductionApi(orderId, estimate),
     onSuccess: handleSuccess,
   });
 
-  const startProduction = (orderId: string) =>
-    startProductionMutation.mutateAsync(orderId);
+  const startProduction = (orderId: string, from: string, to: string) =>
+    startProductionMutation.mutateAsync({ orderId, estimate: { from, to } });
 
   const markReadyMutation = useMutation<OrderRow, Error, string>({
     mutationFn: markOrderReadyApi,
